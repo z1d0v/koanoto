@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.9.1] - 2026-12-17
+
+### Changed
+
+- Version bump (`versionCode 10`) for clean in-place APK upgrades.
+
 ## [0.9.0] - 2026-12-17
 
 ### Added
