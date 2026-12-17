@@ -493,8 +493,8 @@ fun QueueScreen(vm: PodcastViewModel) {
                                     )
                                 }
                                 Text(
-                                    ep.showTitle.uppercase(),
-                                    style = PodType.mono.copy(fontSize = 12.sp, letterSpacing = 0.9.sp),
+                                    ep.showTitle,
+                                    style = PodType.cardSub,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )

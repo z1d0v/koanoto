@@ -848,8 +848,8 @@ fun EpisodeRow(
                 )
                 if (episode.showTitle.isNotBlank()) {
                     Text(
-                        text = episode.showTitle.uppercase(),
-                        style = PodType.mono.copy(letterSpacing = 0.8.sp),
+                        text = episode.showTitle,
+                        style = PodType.cardSub,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
