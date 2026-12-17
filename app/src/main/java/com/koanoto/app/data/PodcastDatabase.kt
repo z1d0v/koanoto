@@ -589,9 +589,10 @@ class PodcastDatabase(context: Context) : SQLiteOpenHelper(
         }
     }
 
-    fun getRecentlyPlayed(limit: Int = 6): List<Episode> {
-        val sql = baseEpisodeSelect("e.last_played_at > 0", "e.last_played_at DESC", limit = limit)
-        return readableDatabase.rawQuery(sql, null).use { c ->
+    fun getRecentlyPlayed(limit: Int = 5, maxAgeDays: Long = 7L): List<Episode> {
+        val cutoffMs = System.currentTimeMillis() - maxAgeDays * 86_400_000L
+        val sql = baseEpisodeSelect("e.last_played_at >= ?", "e.last_played_at DESC", limit = limit)
+        return readableDatabase.rawQuery(sql, arrayOf(cutoffMs.toString())).use { c ->
             buildList { while (c.moveToNext()) add(cursorToEpisode(c)) }
         }
     }

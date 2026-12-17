@@ -454,7 +454,7 @@ fun BottomDockBar(
         AppTab.INBOX to Icons.Rounded.Inbox,
         AppTab.QUEUE to Icons.Rounded.Bookmark,
         AppTab.SUBS to Icons.Rounded.Subscriptions,
-        AppTab.DISCOVER to Icons.Rounded.Explore,
+        AppTab.DISCOVER to Icons.Rounded.Search,
     )
 
     Column(
@@ -467,7 +467,7 @@ fun BottomDockBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 8.dp),
+                .padding(horizontal = 8.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
         ) {
             items.forEach { (tab, icon) ->
@@ -480,22 +480,21 @@ fun BottomDockBar(
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onSelect(tab)
                         }
-                        .padding(vertical = 6.dp),
+                        .padding(vertical = 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
                     Icon(
                         imageVector = icon,
                         contentDescription = tab.label,
                         tint = if (selected) PodColors.Gold else PodColors.Muted,
-                        modifier = Modifier.size(22.dp),
+                        modifier = Modifier.size(25.dp),
                     )
-                    Text(
-                        text = tab.label,
-                        style = PodType.dockLabel.copy(
-                            color = if (selected) PodColors.Gold else PodColors.Muted,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                        ),
+                    Box(
+                        modifier = Modifier
+                            .size(4.dp)
+                            .clip(CircleShape)
+                            .background(if (selected) PodColors.Gold else Color.Transparent),
                     )
                 }
             }
