@@ -1,0 +1,12 @@
+Koanoto (公案音)
+Copyright (c) 2026 z1d0v
+Licensed under the MIT License (see LICENSE).
+
+This project bundles and depends on the following open-source software and typefaces:
+
+- Kotlin & kotlinx.coroutines — Apache License 2.0 (JetBrains s.r.o.)
+- AndroidX Core, Activity, Lifecycle, Jetpack Compose, Media, Media3 ExoPlayer & Palette — Apache License 2.0 (The Android Open Source Project)
+- OkHttp — Apache License 2.0 (Square, Inc.)
+- Coil & Coil SVG — Apache License 2.0 (Coil Contributors)
+- Inter Typeface — SIL Open Font License 1.1 (Rasmus Andersson; see LICENSES/SIL-OFL-1.1.txt)
+- JetBrains Mono Typeface — SIL Open Font License 1.1 (JetBrains s.r.o.; see LICENSES/SIL-OFL-1.1.txt)

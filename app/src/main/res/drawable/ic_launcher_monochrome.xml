@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Koanoto "Fine Receiver" monochrome glyph -->
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="butt"
+        android:fillColor="#00000000"
+        android:pathData="M18.24,17.62 A8.4,8.4 0 1,1 7.06,5.20" />
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.05"
+        android:strokeLineCap="butt"
+        android:fillColor="#00000000"
+        android:pathData="M12.0,3.6 A8.4,8.4 0 0,1 20.4,12.0" />
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.05"
+        android:strokeLineCap="butt"
+        android:fillColor="#00000000"
+        android:pathData="M12.0,6.9 A5.1,5.1 0 0,1 17.1,12.0" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M12,9.9 A2.1,2.1 0 1,1 11.99,9.9 Z" />
+</vector>
