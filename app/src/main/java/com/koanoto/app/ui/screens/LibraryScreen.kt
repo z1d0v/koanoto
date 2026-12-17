@@ -291,19 +291,6 @@ private fun ShowDetailScreen(
                         Text("AUDIO", style = PodType.monoGold.copy(fontSize = 12.sp, letterSpacing = 1.1.sp))
                     }
                 }
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(PodColors.DangerWash)
-                        .border(1.dp, PodColors.Danger.copy(alpha = 0.5f), RoundedCornerShape(999.dp))
-                        .clickable { confirmUnfollowOpen = true }
-                        .padding(horizontal = 12.dp, vertical = 7.dp),
-                ) {
-                    Text(
-                        text = "UNFOLLOW",
-                        style = PodType.mono.copy(color = PodColors.Danger, fontSize = 12.sp, letterSpacing = 1.1.sp),
-                    )
-                }
             }
         }
 
@@ -338,12 +325,31 @@ private fun ShowDetailScreen(
                             BrandMark(size = 34.dp)
                         }
                     }
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(show.title, style = PodType.heroTitle.copy(fontSize = 20.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
                         if (show.author.isNotBlank()) {
                             Text(show.author, style = PodType.cardSub.copy(color = PodColors.Gold), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        Text("${episodes.size} EPISODES", style = PodType.mono.copy(fontSize = 12.sp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text("${episodes.size} EPISODES", style = PodType.mono.copy(fontSize = 12.sp))
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(PodColors.DangerWash)
+                                    .border(1.dp, PodColors.Danger.copy(alpha = 0.5f), RoundedCornerShape(999.dp))
+                                    .clickable { confirmUnfollowOpen = true }
+                                    .padding(horizontal = 11.dp, vertical = 5.dp),
+                            ) {
+                                Text(
+                                    text = "UNFOLLOW",
+                                    style = PodType.mono.copy(color = PodColors.Danger, fontSize = 12.sp, letterSpacing = 0.9.sp),
+                                )
+                            }
+                        }
                     }
                 }
                 if (show.description.isNotBlank()) {
