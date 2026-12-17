@@ -115,8 +115,8 @@ fun QueueScreen(vm: PodcastViewModel) {
                         Icon(Icons.Rounded.Close, contentDescription = "Cancel selection", tint = PodColors.IvorySoft, modifier = Modifier.size(18.dp))
                     }
                     Text(
-                        text = "${selectedIds.size} SELECTED",
-                        style = PodType.monoGold.copy(fontSize = 12.sp, letterSpacing = 1.2.sp),
+                        text = "${selectedIds.size} selected",
+                        style = PodType.kicker,
                     )
                     Box(
                         modifier = Modifier
@@ -126,11 +126,11 @@ fun QueueScreen(vm: PodcastViewModel) {
                             .clickable {
                                 selectedIds = if (allSelected) emptySet() else queue.map { it.episode.id }.toSet()
                             }
-                            .padding(horizontal = 9.dp, vertical = 5.dp),
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
                     ) {
                         Text(
-                            text = if (allSelected) "NONE" else "ALL",
-                            style = PodType.mono.copy(fontSize = 12.sp, letterSpacing = 1.0.sp),
+                            text = if (allSelected) "None" else "All",
+                            style = PodType.cardSub.copy(fontSize = 12.sp, color = PodColors.IvorySoft),
                         )
                     }
                 }
@@ -154,7 +154,7 @@ fun QueueScreen(vm: PodcastViewModel) {
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         Icon(Icons.Rounded.ArrowDownward, contentDescription = "Download selected", tint = PodColors.GoldBright, modifier = Modifier.size(15.dp))
-                        Text("DL", style = PodType.monoGold.copy(fontSize = 12.sp, letterSpacing = 1.1.sp))
+                        Text("Download", style = PodType.cardTitle.copy(color = PodColors.GoldBright, fontSize = 12.sp))
                     }
                     Row(
                         modifier = Modifier
@@ -171,7 +171,7 @@ fun QueueScreen(vm: PodcastViewModel) {
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
                         Icon(Icons.Rounded.DeleteOutline, contentDescription = "Remove selected", tint = PodColors.Danger, modifier = Modifier.size(16.dp))
-                        Text("REMOVE", style = PodType.mono.copy(color = PodColors.Danger, fontSize = 12.sp, letterSpacing = 1.1.sp))
+                        Text("Remove", style = PodType.cardTitle.copy(color = PodColors.Danger, fontSize = 12.sp))
                     }
                 }
             }
@@ -189,8 +189,8 @@ fun QueueScreen(vm: PodcastViewModel) {
                     if (queue.isNotEmpty()) {
                         val dur = formatDurationShort(adjustedRemainingSec).ifBlank { "0m" }
                         Text(
-                            text = "${queue.size} SAVED · $dur AT ${formatSpeed(effectiveSpeed)}",
-                            style = PodType.monoGold.copy(fontSize = 12.sp, letterSpacing = 1.2.sp),
+                            text = "${queue.size} saved · $dur at ${formatSpeed(effectiveSpeed)}",
+                            style = PodType.cardSub.copy(color = PodColors.Gold, fontSize = 13.sp),
                         )
                     }
                 }
@@ -215,8 +215,8 @@ fun QueueScreen(vm: PodcastViewModel) {
                             modifier = Modifier.size(15.dp),
                         )
                         Text(
-                            text = settings.savedSortOrder.label.uppercase(),
-                            style = PodType.monoGold.copy(fontSize = 12.sp, letterSpacing = 1.0.sp),
+                            text = settings.savedSortOrder.label,
+                            style = PodType.cardTitle.copy(color = PodColors.GoldBright, fontSize = 12.sp),
                         )
                     }
                 }
@@ -268,17 +268,18 @@ fun QueueScreen(vm: PodcastViewModel) {
                         val isCurrentPlaying = isCurrent && playback.playing
                         val isSelected = ep.id in selectedIds
                         val dlFrac = dlProgress[ep.id]
+                        val isLocalFile = ep.audioUrl.startsWith("file://")
 
                         TactileSwipeRow(
                             modifier = Modifier.animateItem(),
                             enableSwipeRight = !selectionMode,
-                            enableSwipeLeft = !selectionMode,
+                            enableSwipeLeft = !selectionMode && !isLocalFile,
                             dismissOnRight = true,
                             dismissOnLeft = false,
-                            rightLabel = "REMOVE",
+                            rightLabel = "Remove",
                             rightIcon = Icons.Rounded.DeleteOutline,
                             rightColor = PodColors.Danger,
-                            leftLabel = if (ep.isDownloaded) "REMOVE DL" else "DOWNLOAD",
+                            leftLabel = if (ep.isDownloaded) "Remove download" else "Download",
                             leftIcon = if (ep.isDownloaded) Icons.Rounded.DownloadDone else Icons.Rounded.ArrowDownward,
                             leftColor = if (ep.isDownloaded) PodColors.Green else PodColors.GoldBright,
                             onSwipeRight = { vm.swipeQueueRemove(ep) },
@@ -446,7 +447,7 @@ fun QueueScreen(vm: PodcastViewModel) {
                 if (recentlyPlayed.isNotEmpty()) {
                     item {
                         Text(
-                            text = "RECENTLY PLAYED",
+                            text = "Recently played",
                             style = PodType.kicker,
                             modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
                         )

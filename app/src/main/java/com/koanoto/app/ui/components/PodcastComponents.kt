@@ -513,10 +513,10 @@ fun TactileSwipeRow(
     enableSwipeLeft: Boolean = false,
     dismissOnRight: Boolean = true,
     dismissOnLeft: Boolean = true,
-    rightLabel: String = "REMOVE",
+    rightLabel: String = "Remove",
     rightIcon: ImageVector = Icons.Rounded.DeleteOutline,
     rightColor: Color = PodColors.Danger,
-    leftLabel: String = "SAVE",
+    leftLabel: String = "Save",
     leftIcon: ImageVector = Icons.Rounded.BookmarkAdd,
     leftColor: Color = PodColors.GoldBright,
     onSwipeRight: () -> Unit = {},
@@ -588,18 +588,16 @@ fun TactileSwipeRow(
                         Spacer(Modifier.width(9.dp))
                         Text(
                             text = rightLabel,
-                            style = PodType.mono.copy(
-                                fontSize = 12.sp,
-                                letterSpacing = 1.4.sp,
+                            style = PodType.cardTitle.copy(
+                                fontSize = 13.sp,
                                 color = rightColor.copy(alpha = contentAlpha),
                             ),
                         )
                     } else if (isLeft) {
                         Text(
                             text = leftLabel,
-                            style = PodType.mono.copy(
-                                fontSize = 12.sp,
-                                letterSpacing = 1.4.sp,
+                            style = PodType.cardTitle.copy(
+                                fontSize = 13.sp,
                                 color = leftColor.copy(alpha = contentAlpha),
                             ),
                         )
@@ -859,7 +857,7 @@ fun EpisodeRow(
                 ) {
                     EpisodeStatusIndicator(state = episode.state)
                     val durText = if (episode.positionSec > 10.0 && episode.durationSec > 0.0 && episode.state != EpisodeState.PLAYED) {
-                        "${formatDurationShort(episode.remainingSec)} LEFT"
+                        "${formatDurationShort(episode.remainingSec)} left"
                     } else {
                         formatDurationShort(episode.durationSec)
                     }
@@ -1020,7 +1018,7 @@ fun EpisodeActionSheet(
                 .padding(horizontal = 20.dp, vertical = 6.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Text(episode.showTitle.uppercase(), style = PodType.kicker.copy(fontSize = 12.sp))
+            Text(episode.showTitle, style = PodType.kicker)
             Text(
                 episode.title,
                 style = PodType.cardTitle.copy(fontSize = 20.sp),
@@ -1146,7 +1144,7 @@ fun EpisodeNotesSheet(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (episode.showTitle.isNotBlank()) {
-                Text(episode.showTitle.uppercase(), style = PodType.kicker.copy(fontSize = 12.sp))
+                Text(episode.showTitle, style = PodType.kicker)
             }
             Text(episode.title, style = PodType.heroTitle.copy(fontSize = 20.sp))
             val meta = listOf(
@@ -1171,7 +1169,7 @@ fun EpisodeNotesSheet(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = PodColors.OnGold, modifier = Modifier.size(18.dp))
-                    Text("PLAY", style = PodType.mono.copy(color = PodColors.OnGold, fontSize = 12.sp))
+                    Text("Play", style = PodType.cardTitle.copy(color = PodColors.OnGold, fontSize = 13.sp))
                 }
                 if (onToggleQueue != null) {
                     Row(
@@ -1191,8 +1189,8 @@ fun EpisodeNotesSheet(
                             modifier = Modifier.size(16.dp),
                         )
                         Text(
-                            text = if (isQueued) "SAVED" else "SAVE",
-                            style = PodType.monoGold.copy(fontSize = 12.sp),
+                            text = if (isQueued) "Saved" else "Save",
+                            style = PodType.cardTitle.copy(color = PodColors.GoldBright, fontSize = 13.sp),
                         )
                     }
                 }
@@ -1233,7 +1231,7 @@ fun EpisodeNotesSheet(
             }
 
             HorizontalDivider(color = PodColors.Border, thickness = 0.75.dp)
-            Text("SHOW NOTES", style = PodType.kicker.copy(fontSize = 12.sp))
+            Text("Show notes", style = PodType.kicker)
             if (episode.summary.isBlank()) {
                 Text(
                     text = "No show notes provided for this episode.",

@@ -490,6 +490,47 @@ class PodcastDatabase(context: Context) : SQLiteOpenHelper(
         return db.insert("episodes", null, cv)
     }
 
+    /**
+     * Stores a sideloaded local audio file under a hidden internal show (is_subscribed = 0)
+     * and places it directly in Saved (queue_items) so it never clutters Subs or Inbox.
+     */
+    fun insertLocalAudioEpisode(imported: ImportedLocalAudio): Episode {
+        val showId = upsertShow(
+            PodcastShow(
+                feedUrl = LocalAudioImporter.LOCAL_FEED_URL,
+                title = LocalAudioImporter.LOCAL_SHOW_TITLE,
+                author = "",
+                description = "Audio files imported from this device.",
+            ),
+            markSubscribed = false,
+        )
+        val cv = ContentValues().apply {
+            put("show_id", showId)
+            put("guid", imported.guid)
+            put("title", imported.title)
+            put("summary", if (imported.author.isNotBlank()) "Local audio · ${imported.author}" else "Local audio")
+            put("audio_url", "file://${imported.localFilePath}")
+            put("episode_url", "")
+            put("artwork_url", imported.artworkUrl)
+            put("published_at", System.currentTimeMillis())
+            put("duration_sec", imported.durationSec)
+            put("position_sec", 0.0)
+            put("state", EpisodeState.NEW.code)
+            put("is_favorite", 0)
+            put("local_file_path", imported.localFilePath)
+            put("file_size_bytes", imported.fileSizeBytes)
+            put("chapters_json", "")
+        }
+        val epId = writableDatabase.insert("episodes", null, cv)
+        addToQueue(epId, toFront = false)
+        return getEpisodeById(epId)!!
+    }
+
+    fun deleteEpisode(episodeId: Long) {
+        writableDatabase.delete("queue_items", "episode_id = ?", arrayOf(episodeId.toString()))
+        writableDatabase.delete("episodes", "id = ?", arrayOf(episodeId.toString()))
+    }
+
     // ---- Episodes ----
 
     fun upsertEpisodes(showId: Long, episodes: List<Episode>, isFirstImport: Boolean): List<Long> {

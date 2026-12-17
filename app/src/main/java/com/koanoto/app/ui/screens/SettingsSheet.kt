@@ -30,6 +30,7 @@ import com.koanoto.app.ui.PodcastViewModel
 fun SettingsSheet(
     vm: PodcastViewModel,
     onDismiss: () -> Unit,
+    onImportAudio: () -> Unit,
     onImportOpml: () -> Unit,
     onExportOpml: () -> Unit,
     onExportBackup: () -> Unit,
@@ -60,13 +61,13 @@ fun SettingsSheet(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("SETTINGS", style = PodType.kicker)
+                Text("Settings", style = PodType.kicker)
                 Text("Koanoto", style = PodType.pageTitle.copy(fontSize = 24.sp))
             }
 
             // Appearance selector: System / Dark (OLED) / Light (Washi paper)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("APPEARANCE", style = PodType.kicker)
+                Text("Appearance", style = PodType.kicker)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -88,10 +89,10 @@ fun SettingsSheet(
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
-                                text = mode.label.uppercase(),
-                                style = PodType.mono.copy(
-                                    letterSpacing = 1.0.sp,
-                                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                                text = mode.label,
+                                style = PodType.label.copy(
+                                    fontSize = 13.sp,
+                                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
                                     color = if (active) PodColors.OnGold else PodColors.Muted,
                                 ),
                             )
@@ -102,7 +103,7 @@ fun SettingsSheet(
 
             // Episode artwork selector: Episode art vs Podcast cover
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("EPISODE ARTWORK", style = PodType.kicker)
+                Text("Episode artwork", style = PodType.kicker)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -124,10 +125,10 @@ fun SettingsSheet(
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
-                                text = pref.label.uppercase(),
-                                style = PodType.mono.copy(
-                                    letterSpacing = 1.0.sp,
-                                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                                text = pref.label,
+                                style = PodType.label.copy(
+                                    fontSize = 13.sp,
+                                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
                                     color = if (active) PodColors.OnGold else PodColors.Muted,
                                 ),
                             )
@@ -138,7 +139,7 @@ fun SettingsSheet(
 
             HorizontalDivider(color = PodColors.Border, thickness = 0.75.dp)
 
-            Text("PLAYBACK", style = PodType.kicker.copy(fontSize = 12.sp))
+            Text("Playback", style = PodType.kicker)
 
             SettingPillRow("Default speed", formatSpeed(settings.defaultSpeed)) {
                 val next = nextSpeedStep(settings.defaultSpeed)
@@ -171,7 +172,7 @@ fun SettingsSheet(
 
             HorizontalDivider(color = PodColors.Border, thickness = 0.75.dp)
 
-            Text("FEEDS & DOWNLOADS", style = PodType.kicker.copy(fontSize = 12.sp))
+            Text("Feeds & downloads", style = PodType.kicker)
 
             SettingSwitchRow(
                 title = "Background feed refresh",
@@ -213,7 +214,7 @@ fun SettingsSheet(
                                 .clickable { storageOpen = true }
                                 .padding(horizontal = 12.dp, vertical = 8.dp),
                         ) {
-                            Text("MANAGE", style = PodType.monoGold.copy(fontSize = 12.sp))
+                            Text("Manage", style = PodType.label.copy(color = PodColors.GoldBright, fontSize = 12.sp))
                         }
                     }
                     Box(
@@ -224,32 +225,37 @@ fun SettingsSheet(
                             .clickable(enabled = downloadedEpisodes.isNotEmpty()) { vm.clearAllDownloads() }
                             .padding(horizontal = 12.dp, vertical = 8.dp),
                     ) {
-                        Text("CLEAR ALL", style = PodType.mono.copy(color = PodColors.Danger, fontSize = 12.sp))
+                        Text("Clear all", style = PodType.label.copy(color = PodColors.Danger, fontSize = 12.sp))
                     }
                 }
             }
 
             HorizontalDivider(color = PodColors.Border, thickness = 0.75.dp)
 
-            Text("PORTABILITY & BACKUP", style = PodType.kicker.copy(fontSize = 12.sp))
+            Text("Local audio & backup", style = PodType.kicker)
+
+            SettingsActionButton("Add audio file to Saved", Modifier.fillMaxWidth()) {
+                onDismiss()
+                onImportAudio()
+            }
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                SettingsActionButton("IMPORT OPML", Modifier.weight(1f)) {
+                SettingsActionButton("Import OPML", Modifier.weight(1f)) {
                     onDismiss()
                     onImportOpml()
                 }
-                SettingsActionButton("EXPORT OPML", Modifier.weight(1f)) {
+                SettingsActionButton("Export OPML", Modifier.weight(1f)) {
                     onDismiss()
                     onExportOpml()
                 }
             }
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                SettingsActionButton("BACKUP JSON", Modifier.weight(1f)) {
+                SettingsActionButton("Backup JSON", Modifier.weight(1f)) {
                     onDismiss()
                     onExportBackup()
                 }
-                SettingsActionButton("RESTORE JSON", Modifier.weight(1f)) {
+                SettingsActionButton("Restore JSON", Modifier.weight(1f)) {
                     onDismiss()
                     onImportBackup()
                 }
@@ -258,18 +264,18 @@ fun SettingsSheet(
             HorizontalDivider(color = PodColors.Border, thickness = 0.75.dp)
 
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("ABOUT", style = PodType.kicker.copy(fontSize = 12.sp))
+                Text("About", style = PodType.kicker)
                 Text(
                     "Koanoto · v${BuildConfig.VERSION_NAME}\nLocal-first Android podcast player · MIT License\nZero accounts, zero cloud sync, zero tracking.",
                     style = PodType.cardSub,
                 )
                 Text(
                     text = "Developed by z1d0v.",
-                    style = PodType.mono.copy(fontSize = 12.sp, color = PodColors.Muted),
+                    style = PodType.cardSub.copy(fontSize = 13.sp, color = PodColors.Muted),
                 )
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SettingsActionButton("LICENSES", Modifier.weight(1f)) { licensesOpen = true }
-                    SettingsActionButton("DEBUG LOG", Modifier.weight(1f)) {
+                    SettingsActionButton("Licenses", Modifier.weight(1f)) { licensesOpen = true }
+                    SettingsActionButton("Debug log", Modifier.weight(1f)) {
                         onDismiss()
                         onExportDebugLog()
                     }
@@ -324,8 +330,8 @@ fun SettingsSheet(
                                     )
                                 }
                                 Text(
-                                    text = "DELETE",
-                                    style = PodType.mono.copy(color = PodColors.Danger, fontSize = 12.sp),
+                                    text = "Delete",
+                                    style = PodType.label.copy(color = PodColors.Danger, fontSize = 12.sp),
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(999.dp))
                                         .background(PodColors.DangerWash)
@@ -339,7 +345,7 @@ fun SettingsSheet(
             },
             confirmButton = {
                 TextButton(onClick = { storageOpen = false }) {
-                    Text("CLOSE", style = PodType.monoGold)
+                    Text("Close", style = PodType.label.copy(color = PodColors.GoldBright))
                 }
             },
         )
@@ -366,7 +372,7 @@ fun SettingsSheet(
             },
             confirmButton = {
                 TextButton(onClick = { licensesOpen = false }) {
-                    Text("CLOSE", style = PodType.monoGold)
+                    Text("Close", style = PodType.label.copy(color = PodColors.GoldBright))
                 }
             },
         )
@@ -442,6 +448,6 @@ private fun SettingsActionButton(label: String, modifier: Modifier = Modifier, o
             .padding(vertical = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, style = PodType.monoGold.copy(fontSize = 12.sp, letterSpacing = 1.1.sp))
+        Text(label, style = PodType.label.copy(color = PodColors.GoldBright, fontSize = 13.sp))
     }
 }

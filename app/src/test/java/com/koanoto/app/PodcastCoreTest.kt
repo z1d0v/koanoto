@@ -235,4 +235,24 @@ class PodcastCoreTest {
         assertEquals(com.koanoto.app.model.SavedSortOrder.PUBLISHED, com.koanoto.app.model.SavedSortOrder.LAST_SAVED.next())
         assertEquals(com.koanoto.app.model.SavedSortOrder.LAST_SAVED, com.koanoto.app.model.SavedSortOrder.PUBLISHED.next())
     }
+
+    @Test
+    fun localAudioTitleCleaningAndExtensions() {
+        assertEquals(
+            "Chapter 01 The Beginning",
+            com.koanoto.app.data.LocalAudioImporter.cleanFileTitle("Chapter_01_The_Beginning.m4b"),
+        )
+        assertEquals(
+            "Lecture 4",
+            com.koanoto.app.data.LocalAudioImporter.cleanFileTitle("content://downloads/Lecture_4.mp3"),
+        )
+        assertEquals(
+            "Local audio",
+            com.koanoto.app.data.LocalAudioImporter.cleanFileTitle("   "),
+        )
+        assertTrue(com.koanoto.app.data.LocalAudioImporter.isAudioFilename("talk.opus"))
+        assertTrue(com.koanoto.app.data.LocalAudioImporter.isAudioFilename("book.M4B"))
+        assertFalse(com.koanoto.app.data.LocalAudioImporter.isAudioFilename("subs.opml"))
+        assertEquals("Today", com.koanoto.app.model.formatRelativeDate(System.currentTimeMillis()))
+    }
 }

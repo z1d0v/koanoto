@@ -137,8 +137,8 @@ fun DiscoverScreen(
             )
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                QuickDiscoverPill(Icons.Rounded.RssFeed, "ADD RSS URL") { rssDialogOpen = true }
-                QuickDiscoverPill(Icons.Rounded.UploadFile, "IMPORT OPML") { onRequestImportOpml() }
+                QuickDiscoverPill(Icons.Rounded.RssFeed, "Add RSS URL") { rssDialogOpen = true }
+                QuickDiscoverPill(Icons.Rounded.UploadFile, "Import OPML") { onRequestImportOpml() }
             }
         }
 
@@ -150,7 +150,7 @@ fun DiscoverScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = if (query.isBlank()) "CURATED STARTERS" else "SEARCH RESULTS",
+                text = if (query.isBlank()) "Curated starters" else "Search results",
                 style = PodType.kicker,
             )
             if (searching) {
@@ -209,7 +209,7 @@ fun DiscoverScreen(
                             Text(item.author, style = PodType.cardSub, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         if (item.genre.isNotBlank()) {
-                            Text(item.genre.uppercase(), style = PodType.mono.copy(fontSize = 12.sp))
+                            Text(item.genre, style = PodType.cardSub.copy(fontSize = 12.sp))
                         }
                     }
 
@@ -312,12 +312,12 @@ fun DiscoverScreen(
                         rssDialogOpen = false
                     },
                 ) {
-                    Text("FOLLOW", style = PodType.monoGold)
+                    Text("Follow", style = PodType.label.copy(color = PodColors.GoldBright))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { rssDialogOpen = false }) {
-                    Text("CANCEL", style = PodType.mono)
+                    Text("Cancel", style = PodType.label.copy(color = PodColors.Muted))
                 }
             },
         )
@@ -415,12 +415,12 @@ private fun DiscoverShowDetailScreen(
                             Text(resolvedShow.author, style = PodType.cardSub.copy(color = PodColors.Gold), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         val meta = buildList {
-                            if (item.genre.isNotBlank()) add(item.genre.uppercase())
+                            if (item.genre.isNotBlank()) add(item.genre)
                             val count = if (episodes.isNotEmpty()) episodes.size else item.episodeCount
-                            if (count > 0) add("$count EPISODES")
+                            if (count > 0) add("$count episodes")
                         }.joinToString(" · ")
                         if (meta.isNotBlank()) {
-                            Text(meta, style = PodType.mono.copy(fontSize = 12.sp))
+                            Text(meta, style = PodType.cardSub.copy(fontSize = 12.sp))
                         }
                     }
                 }
@@ -442,8 +442,8 @@ private fun DiscoverShowDetailScreen(
 
                 if (!state.loading && episodes.isNotEmpty()) {
                     Text(
-                        text = "EPISODES",
-                        style = PodType.kicker.copy(fontSize = 12.sp),
+                        text = "Episodes",
+                        style = PodType.kicker,
                         modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
                     )
                 }
@@ -483,7 +483,7 @@ private fun DiscoverShowDetailScreen(
                             enableSwipeRight = false,
                             enableSwipeLeft = true,
                             dismissOnLeft = false,
-                            leftLabel = if (isQueued) "SAVED" else "SAVE",
+                            leftLabel = if (isQueued) "Saved" else "Save",
                             leftIcon = if (isQueued) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkAdd,
                             onSwipeLeft = { onQueueEpisode(resolvedShow, ep) },
                         ) {
@@ -637,14 +637,14 @@ private fun FollowButtonPill(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Icon(Icons.Rounded.Check, contentDescription = null, tint = PodColors.Green, modifier = Modifier.size(14.dp))
-                Text("FOLLOWING", style = PodType.mono.copy(color = PodColors.Green, fontSize = 12.sp))
+                Text("Following", style = PodType.label.copy(color = PodColors.Green, fontSize = 12.sp))
             }
             else -> Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Icon(Icons.Rounded.Add, contentDescription = null, tint = PodColors.GoldBright, modifier = Modifier.size(14.dp))
-                Text("FOLLOW", style = PodType.monoGold.copy(fontSize = 12.sp))
+                Text("Follow", style = PodType.label.copy(color = PodColors.GoldBright, fontSize = 12.sp))
             }
         }
     }
@@ -667,6 +667,6 @@ private fun QuickDiscoverPill(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Icon(icon, contentDescription = null, tint = PodColors.Gold, modifier = Modifier.size(15.dp))
-        Text(label, style = PodType.mono.copy(color = PodColors.IvorySoft, fontSize = 12.sp, letterSpacing = 1.0.sp))
+        Text(label, style = PodType.label.copy(color = PodColors.IvorySoft, fontSize = 12.sp))
     }
 }

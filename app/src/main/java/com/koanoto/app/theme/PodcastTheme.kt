@@ -130,6 +130,7 @@ data class PodTypography(
     val bodyLight: TextStyle,
     val mono: TextStyle,
     val monoGold: TextStyle,
+    val label: TextStyle,
     val dockLabel: TextStyle,
 )
 
@@ -152,10 +153,10 @@ private fun buildPodTypography(p: PodPalette): PodTypography {
             color = p.ivory,
         ),
         kicker = TextStyle(
-            fontFamily = JetBrainsMonoFamily,
-            fontWeight = FontWeight.Medium,
-            fontSize = 12.sp,
-            letterSpacing = 1.6.sp,
+            fontFamily = InterFamily,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 13.sp,
+            letterSpacing = 0.sp,
             color = p.gold,
         ),
         pageTitle = TextStyle(
@@ -197,6 +198,13 @@ private fun buildPodTypography(p: PodPalette): PodTypography {
         ),
         mono = monoBase,
         monoGold = monoBase.copy(color = p.gold, fontWeight = FontWeight.Medium),
+        label = TextStyle(
+            fontFamily = InterFamily,
+            fontWeight = FontWeight.Medium,
+            fontSize = 13.sp,
+            lineHeight = 18.sp,
+            color = p.ivory,
+        ),
         dockLabel = TextStyle(
             fontFamily = InterFamily,
             fontWeight = FontWeight.Medium,
@@ -246,6 +254,7 @@ object PodType {
     val bodyLight: TextStyle @Composable @ReadOnlyComposable get() = LocalPodTypography.current.bodyLight
     val mono: TextStyle @Composable @ReadOnlyComposable get() = LocalPodTypography.current.mono
     val monoGold: TextStyle @Composable @ReadOnlyComposable get() = LocalPodTypography.current.monoGold
+    val label: TextStyle @Composable @ReadOnlyComposable get() = LocalPodTypography.current.label
     val dockLabel: TextStyle @Composable @ReadOnlyComposable get() = LocalPodTypography.current.dockLabel
 }
 

@@ -284,16 +284,16 @@ fun NowPlayingSheet(
                     ) {
                         HarmonicEqBars(playing = pb.playing, height = 12.dp)
                         val kicker = when {
-                            pb.buffering -> "BUFFERING"
+                            pb.buffering -> "Buffering"
                             pb.sleepTimer.active && pb.sleepTimer.mode == SleepTimerMode.DURATION ->
-                                "SLEEP · ${formatClock(pb.sleepTimer.remainingSec.toDouble())}"
-                            pb.sleepTimer.mode == SleepTimerMode.END_OF_EPISODE -> "SLEEP · END OF EPISODE"
-                            ep.isDownloaded -> "OFFLINE"
-                            else -> "PLAYING"
+                                "Sleep · ${formatClock(pb.sleepTimer.remainingSec.toDouble())}"
+                            pb.sleepTimer.mode == SleepTimerMode.END_OF_EPISODE -> "Sleep · End of episode"
+                            ep.isDownloaded -> "Offline"
+                            else -> "Playing"
                         }
                         Text(
                             text = kicker,
-                            style = PodType.monoGold.copy(fontSize = 12.sp, letterSpacing = 1.4.sp),
+                            style = PodType.kicker,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -306,12 +306,40 @@ fun NowPlayingSheet(
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        Text(
-                            text = ep.showTitle,
-                            style = PodType.cardTitle.copy(fontSize = 16.sp, color = PodColors.Gold),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                        val canOpenShow = ep.showTitle.isNotBlank() && !ep.showTitle.equals("Local audio", ignoreCase = true)
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .then(
+                                    if (canOpenShow) {
+                                        Modifier.clickable {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            vm.openShowById(ep.showId)
+                                        }
+                                    } else {
+                                        Modifier
+                                    }
+                                )
+                                .padding(vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(
+                                text = ep.showTitle,
+                                style = PodType.cardTitle.copy(fontSize = 16.sp, color = PodColors.Gold),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false),
+                            )
+                            if (canOpenShow) {
+                                Icon(
+                                    imageVector = Icons.Rounded.ChevronRight,
+                                    contentDescription = "Open podcast",
+                                    tint = PodColors.Gold.copy(alpha = 0.75f),
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
                     }
 
                     EpisodeSeekBar(
@@ -427,8 +455,8 @@ fun NowPlayingSheet(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = "SHOW NOTES",
-                            style = PodType.mono.copy(fontSize = 12.sp, letterSpacing = 1.6.sp),
+                            text = "Show notes",
+                            style = PodType.cardSub.copy(fontSize = 13.sp),
                         )
                         Spacer(Modifier.width(4.dp))
                         Icon(
@@ -450,7 +478,7 @@ fun NowPlayingSheet(
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 HorizontalDivider(color = PodColors.Border, thickness = 0.75.dp)
-                Text("SHOW NOTES", style = PodType.kicker)
+                Text("Show notes", style = PodType.kicker)
                 if (ep.summary.isBlank()) {
                     Text(
                         text = "No show notes provided for this episode.",
@@ -484,7 +512,7 @@ fun NowPlayingSheet(
                     .padding(horizontal = 24.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text("SLEEP TIMER (WITH FADE-OUT)", style = PodType.kicker)
+                Text("Sleep timer (with fade-out)", style = PodType.kicker)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -514,7 +542,7 @@ fun NowPlayingSheet(
                         .padding(vertical = 15.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text("END OF EPISODE", style = PodType.mono.copy(color = PodColors.Ivory, fontSize = 14.sp))
+                    Text("End of episode", style = PodType.cardTitle.copy(color = PodColors.Ivory, fontSize = 14.sp))
                 }
                 if (pb.sleepTimer.active) {
                     Box(
@@ -526,7 +554,7 @@ fun NowPlayingSheet(
                             .padding(vertical = 13.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text("TURN OFF SLEEP TIMER", style = PodType.mono.copy(color = PodColors.Danger, fontSize = 12.sp))
+                        Text("Turn off sleep timer", style = PodType.cardTitle.copy(color = PodColors.Danger, fontSize = 13.sp))
                     }
                 }
                 Spacer(Modifier.height(10.dp))

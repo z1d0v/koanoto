@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.9.0] - 2026-12-17
+
+### Added
+
+- **Local audio sideloading:** import `.mp3`, `.m4a`, `.m4b`, `.opus`, `.wav`, `.aac`, `.ogg`, and `.flac` files straight into **Saved** via Android **Share** / **Open with Koanoto** or **Settings → Add audio file to Saved**. Automatically reads embedded title, artist, duration, and cover art (`MediaMetadataRetriever`) and stores sideloaded files privately without cluttering **Subs** or **Inbox**.
+- **Tap show name in Now Playing:** tapping the champagne-gold show title in **Now Playing** collapses the player and jumps directly to that podcast's page in **Subs** (or its **Discover** preview if unfollowed).
+
+### Changed
+
+- **Eliminated ALL-CAPS typography:** replaced all-caps headers, section kickers, pills, dialog buttons, relative dates, swipe actions, `Undo` toasts, and widget labels across the entire app with calm, natural sentence/title case in **Inter** (reserving **JetBrains Mono** strictly for tabular clocks and numbers).
+
 ## [0.8.0] - 2026-12-16
 
 ### Added

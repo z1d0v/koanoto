@@ -172,11 +172,18 @@ class PodcastRepository(
 
     suspend fun deleteDownload(episode: Episode) = withContext(Dispatchers.IO) {
         downloader.deleteFile(episode.localFilePath)
-        db.updateLocalFile(episode.id, null, episode.fileSizeBytes)
+        if (episode.audioUrl.startsWith("file://")) {
+            if (episode.artworkUrl.startsWith("file://")) {
+                downloader.deleteFile(episode.artworkUrl.removePrefix("file://"))
+            }
+            db.deleteEpisode(episode.id)
+        } else {
+            db.updateLocalFile(episode.id, null, episode.fileSizeBytes)
+        }
     }
 
     suspend fun clearAllDownloads(): Int = withContext(Dispatchers.IO) {
-        val all = db.getAllDownloadedEpisodes()
+        val all = db.getAllDownloadedEpisodes().filter { !it.audioUrl.startsWith("file://") }
         all.forEach { ep ->
             downloader.deleteFile(ep.localFilePath)
             db.updateLocalFile(ep.id, null, ep.fileSizeBytes)

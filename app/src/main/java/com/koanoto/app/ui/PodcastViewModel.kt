@@ -3,6 +3,7 @@ package com.koanoto.app.ui
 import android.app.Application
 import android.graphics.Bitmap
 import android.graphics.drawable.BitmapDrawable
+import android.net.Uri
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -12,6 +13,7 @@ import coil.request.SuccessResult
 import com.koanoto.app.PodcastApplication
 import com.koanoto.app.data.AppLog
 import com.koanoto.app.data.DirectoryClient
+import com.koanoto.app.data.LocalAudioImporter
 import com.koanoto.app.data.ParsedFeed
 import com.koanoto.app.model.*
 import com.koanoto.app.playback.FeedSyncJobService
@@ -298,6 +300,52 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    /** Jump directly from Now Playing to the show's page (Subs if followed, Discover preview otherwise). */
+    fun openShowById(showId: Long) {
+        viewModelScope.launch {
+            val show = withContext(Dispatchers.IO) { db.getShowById(showId) } ?: return@launch
+            if (show.feedUrl == LocalAudioImporter.LOCAL_FEED_URL) return@launch
+            val isSub = withContext(Dispatchers.IO) {
+                db.isShowSubscribed(show.feedUrl, show.title, show.author)
+            }
+            _playerExpanded.value = false
+            if (isSub) {
+                _activeTab.value = AppTab.SUBS
+                openShow(show)
+            } else if (show.feedUrl.startsWith("http", ignoreCase = true)) {
+                _activeTab.value = AppTab.DISCOVER
+                openDiscoverPreview(
+                    DirectoryPodcast(
+                        title = show.title,
+                        author = show.author,
+                        feedUrl = show.feedUrl,
+                        artworkUrl = show.artworkUrl,
+                    )
+                )
+            }
+        }
+    }
+
+    /** Sideload a local audio file straight into Saved without polluting Subs or Inbox. */
+    fun importLocalAudio(uri: Uri) {
+        viewModelScope.launch {
+            showToast("Importing audio…")
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    val imported = LocalAudioImporter.importFromUri(app, uri)
+                    db.insertLocalAudioEpisode(imported)
+                }
+            }.onSuccess { ep ->
+                reloadAll()
+                _activeTab.value = AppTab.QUEUE
+                showToast("Added \"${ep.title}\" to Saved")
+            }.onFailure { err ->
+                AppLog.e("LocalAudio", "Import failed", err)
+                showToast("Could not import audio: ${err.message ?: "unsupported file"}")
+            }
+        }
+    }
+
     fun closeShow() {
         _selectedShow.value = null
     }
@@ -389,7 +437,7 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
             val saved = repo.queueDiscoverEpisode(show, episode)
             reloadAll()
             maybeAutoDownloadIfEnabled(saved.id)
-            showToast("Saved", actionLabel = "UNDO") {
+            showToast("Saved", actionLabel = "Undo") {
                 viewModelScope.launch(Dispatchers.IO) {
                     db.removeFromQueue(saved.id)
                     reloadAll()
@@ -503,7 +551,7 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
             reloadAll()
         }
         maybeAutoDownloadIfEnabled(episode.id)
-        showToast("Saved", actionLabel = "UNDO") {
+        showToast("Saved", actionLabel = "Undo") {
             viewModelScope.launch(Dispatchers.IO) {
                 if (!wasQueued) db.removeFromQueue(episode.id)
                 reloadAll()
@@ -518,7 +566,7 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
             db.updateEpisodeState(episode.id, EpisodeState.ARCHIVED)
             reloadAll()
         }
-        showToast("Removed from Inbox", actionLabel = "UNDO") {
+        showToast("Removed from Inbox", actionLabel = "Undo") {
             viewModelScope.launch(Dispatchers.IO) {
                 db.updateEpisodeState(episode.id, prevState)
                 reloadAll()
@@ -539,7 +587,7 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
             }
         }
         val n = ids.size
-        showToast("Saved $n episode${if (n == 1) "" else "s"}", actionLabel = "UNDO") {
+        showToast("Saved $n episode${if (n == 1) "" else "s"}", actionLabel = "Undo") {
             viewModelScope.launch(Dispatchers.IO) {
                 ids.forEach { id -> db.removeFromQueue(id) }
                 reloadAll()
@@ -556,7 +604,7 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
             reloadAll()
         }
         val n = prev.size
-        showToast("Removed $n from Inbox", actionLabel = "UNDO") {
+        showToast("Removed $n from Inbox", actionLabel = "Undo") {
             viewModelScope.launch(Dispatchers.IO) {
                 prev.forEach { (id, state) -> db.updateEpisodeState(id, state) }
                 reloadAll()
@@ -573,7 +621,7 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
             reloadAll()
         }
         val n = prev.size
-        showToast("Marked $n as listened", actionLabel = "UNDO") {
+        showToast("Marked $n as listened", actionLabel = "Undo") {
             viewModelScope.launch(Dispatchers.IO) {
                 prev.forEach { (id, state) -> db.updateEpisodeState(id, state) }
                 reloadAll()
@@ -591,7 +639,7 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
             }
             reloadAll()
         }
-        showToast("Removed from Saved", actionLabel = "UNDO") {
+        showToast("Removed from Saved", actionLabel = "Undo") {
             viewModelScope.launch(Dispatchers.IO) {
                 db.updateEpisodeState(episode.id, prevState)
                 db.addToQueue(episode.id, toFront = false)
@@ -614,7 +662,7 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
             reloadAll()
         }
         val n = prev.size
-        showToast("Removed $n from Saved", actionLabel = "UNDO") {
+        showToast("Removed $n from Saved", actionLabel = "Undo") {
             viewModelScope.launch(Dispatchers.IO) {
                 prev.forEach { (id, state) ->
                     db.updateEpisodeState(id, state)
@@ -954,11 +1002,11 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
     private fun syncWidget(pb: PlaybackState?) {
         val ep = pb?.episode
         if (pb == null || ep == null) {
-            KoanotoWidgetProvider.updateAll(app, "Ready to listen", "KOANOTO", false)
+            KoanotoWidgetProvider.updateAll(app, "Ready to listen", "Koanoto", false)
             return
         }
         val rem = if (pb.durationSec > 1.0) " · -${formatClock((pb.durationSec - pb.positionSec).coerceAtLeast(0.0))}" else ""
-        KoanotoWidgetProvider.updateAll(app, ep.title, "${ep.showTitle.uppercase()}$rem", pb.playing)
+        KoanotoWidgetProvider.updateAll(app, ep.title, "${ep.showTitle}$rem", pb.playing)
     }
 
     private fun syncMediaService(pb: PlaybackState?) {

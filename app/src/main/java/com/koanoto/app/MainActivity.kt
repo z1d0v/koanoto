@@ -3,6 +3,7 @@ package com.koanoto.app
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -36,6 +37,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import com.koanoto.app.data.LocalAudioImporter
 import com.koanoto.app.model.AppTab
 import com.koanoto.app.model.DirectoryPodcast
 import com.koanoto.app.theme.DarkPodPalette
@@ -58,6 +60,14 @@ class MainActivity : ComponentActivity() {
     private val notifLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) {}
+
+    private val importAudioLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            vm.importLocalAudio(uri)
+        }
+    }
 
     private val importOpmlLauncher = registerForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -161,6 +171,9 @@ class MainActivity : ComponentActivity() {
             KoanotoTheme(themeMode = settings.themeMode) {
                 KoanotoRoot(
                     vm = vm,
+                    onImportAudio = {
+                        importAudioLauncher.launch(arrayOf("audio/*"))
+                    },
                     onImportOpml = {
                         importOpmlLauncher.launch(arrayOf("text/xml", "application/xml", "text/x-opml", "*/*"))
                     },
@@ -188,34 +201,57 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleIncomingIntent(incoming: Intent?) {
-        if (incoming?.action != Intent.ACTION_VIEW) return
-        val uri = incoming.data ?: return
-        val scheme = uri.scheme?.lowercase().orEmpty()
-        when (scheme) {
-            "podcast", "pcast", "itpc", "feed" -> {
-                val raw = uri.toString()
-                val httpUrl = "https://" + raw.substringAfter("://")
-                vm.selectTab(AppTab.DISCOVER)
-                vm.openDiscoverPreview(
-                    DirectoryPodcast(
-                        title = uri.host ?: "Podcast Feed",
-                        author = "",
-                        feedUrl = httpUrl,
-                        artworkUrl = "",
-                    )
-                )
+        if (incoming == null) return
+        when (incoming.action) {
+            Intent.ACTION_SEND -> {
+                val mime = incoming.type?.lowercase().orEmpty()
+                val streamUri: Uri? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    incoming.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+                } else {
+                    @Suppress("DEPRECATION")
+                    incoming.getParcelableExtra(Intent.EXTRA_STREAM)
+                }
+                if (streamUri != null && (mime.startsWith("audio/") || LocalAudioImporter.isAudioFilename(streamUri.lastPathSegment))) {
+                    vm.importLocalAudio(streamUri)
+                }
             }
-            "content", "file" -> {
-                runCatching {
-                    contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-                }.onSuccess { text ->
-                    if (!text.isNullOrBlank() && text.contains("<opml", ignoreCase = true)) {
-                        vm.importOpml(text)
-                    } else if (!text.isNullOrBlank()) {
-                        vm.showToast("Unsupported file format")
+            Intent.ACTION_VIEW -> {
+                val uri = incoming.data ?: return
+                val scheme = uri.scheme?.lowercase().orEmpty()
+                val mime = incoming.type?.lowercase()
+                    ?: runCatching { contentResolver.getType(uri)?.lowercase() }.getOrNull()
+                    ?: ""
+                when (scheme) {
+                    "podcast", "pcast", "itpc", "feed" -> {
+                        val raw = uri.toString()
+                        val httpUrl = "https://" + raw.substringAfter("://")
+                        vm.selectTab(AppTab.DISCOVER)
+                        vm.openDiscoverPreview(
+                            DirectoryPodcast(
+                                title = uri.host ?: "Podcast Feed",
+                                author = "",
+                                feedUrl = httpUrl,
+                                artworkUrl = "",
+                            )
+                        )
                     }
-                }.onFailure {
-                    vm.showToast("Could not open file")
+                    "content", "file" -> {
+                        if (mime.startsWith("audio/") || LocalAudioImporter.isAudioFilename(uri.lastPathSegment)) {
+                            vm.importLocalAudio(uri)
+                            return
+                        }
+                        runCatching {
+                            contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                        }.onSuccess { text ->
+                            if (!text.isNullOrBlank() && text.contains("<opml", ignoreCase = true)) {
+                                vm.importOpml(text)
+                            } else if (!text.isNullOrBlank()) {
+                                vm.showToast("Unsupported file format")
+                            }
+                        }.onFailure {
+                            vm.showToast("Could not open file")
+                        }
+                    }
                 }
             }
         }
@@ -243,6 +279,7 @@ private fun capstanRubber(p: Float): Float {
 @Composable
 private fun KoanotoRoot(
     vm: PodcastViewModel,
+    onImportAudio: () -> Unit,
     onImportOpml: () -> Unit,
     onExportOpml: () -> Unit,
     onExportBackup: () -> Unit,
@@ -404,6 +441,7 @@ private fun KoanotoRoot(
             SettingsSheet(
                 vm = vm,
                 onDismiss = { vm.setSettingsOpen(false) },
+                onImportAudio = onImportAudio,
                 onImportOpml = onImportOpml,
                 onExportOpml = onExportOpml,
                 onExportBackup = onExportBackup,
@@ -436,7 +474,7 @@ private fun KoanotoRoot(
                     if (!msg.actionLabel.isNullOrBlank() && msg.onAction != null) {
                         Text(
                             text = msg.actionLabel,
-                            style = PodType.monoGold,
+                            style = PodType.label.copy(color = PodColors.GoldBright),
                             modifier = Modifier
                                 .clip(RoundedCornerShape(999.dp))
                                 .clickable {

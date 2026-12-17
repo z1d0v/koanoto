@@ -122,8 +122,8 @@ fun LibraryScreen(vm: PodcastViewModel) {
                         modifier = Modifier.size(15.dp),
                     )
                     Text(
-                        text = settings.subsSortOrder.label.uppercase(),
-                        style = PodType.monoGold.copy(fontSize = 12.sp, letterSpacing = 1.0.sp),
+                        text = settings.subsSortOrder.label,
+                        style = PodType.cardTitle.copy(color = PodColors.GoldBright, fontSize = 12.sp),
                     )
                 }
             }
@@ -155,7 +155,7 @@ fun LibraryScreen(vm: PodcastViewModel) {
                                 .clickable { vm.selectTab(AppTab.DISCOVER) }
                                 .padding(horizontal = 18.dp, vertical = 10.dp),
                         ) {
-                            Text("EXPLORE PODCASTS", style = PodType.monoGold.copy(fontSize = 12.sp, letterSpacing = 1.4.sp))
+                            Text("Explore podcasts", style = PodType.cardTitle.copy(color = PodColors.GoldBright, fontSize = 13.sp))
                         }
                     }
                 }
@@ -288,7 +288,7 @@ private fun ShowDetailScreen(
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                         Icon(Icons.Rounded.Tune, contentDescription = null, tint = PodColors.Gold, modifier = Modifier.size(15.dp))
-                        Text("AUDIO", style = PodType.monoGold.copy(fontSize = 12.sp, letterSpacing = 1.1.sp))
+                        Text("Audio", style = PodType.cardTitle.copy(color = PodColors.GoldBright, fontSize = 12.sp))
                     }
                 }
             }
@@ -335,7 +335,7 @@ private fun ShowDetailScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
-                            Text("${episodes.size} EPISODES", style = PodType.mono.copy(fontSize = 12.sp))
+                            Text("${episodes.size} episodes", style = PodType.cardSub.copy(fontSize = 13.sp))
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(999.dp))
@@ -345,8 +345,8 @@ private fun ShowDetailScreen(
                                     .padding(horizontal = 11.dp, vertical = 5.dp),
                             ) {
                                 Text(
-                                    text = "UNFOLLOW",
-                                    style = PodType.mono.copy(color = PodColors.Danger, fontSize = 12.sp, letterSpacing = 0.9.sp),
+                                    text = "Unfollow",
+                                    style = PodType.cardTitle.copy(color = PodColors.Danger, fontSize = 12.sp),
                                 )
                             }
                         }
@@ -408,8 +408,8 @@ private fun ShowDetailScreen(
                                 .padding(horizontal = 12.dp, vertical = 10.dp),
                         ) {
                             Text(
-                                text = if (unplayedOnly) "UNPLAYED" else "ALL",
-                                style = if (unplayedOnly) PodType.monoGold.copy(fontSize = 12.sp) else PodType.mono.copy(fontSize = 12.sp),
+                                text = if (unplayedOnly) "Unplayed" else "All",
+                                style = if (unplayedOnly) PodType.cardTitle.copy(color = PodColors.GoldBright, fontSize = 12.sp) else PodType.cardSub.copy(fontSize = 12.sp),
                             )
                         }
                     }
@@ -432,7 +432,7 @@ private fun ShowDetailScreen(
                         enableSwipeRight = false,
                         enableSwipeLeft = true,
                         dismissOnLeft = false,
-                        leftLabel = if (isQueued) "SAVED" else "SAVE",
+                        leftLabel = if (isQueued) "Saved" else "Save",
                         onSwipeLeft = { if (!isQueued) onToggleQueue(ep) },
                     ) {
                         EpisodeRow(
@@ -534,14 +534,14 @@ private fun ShowDetailScreen(
                     },
                 ) {
                     Text(
-                        text = if (deleteSaved) "UNFOLLOW & DELETE" else "UNFOLLOW",
-                        style = PodType.mono.copy(color = PodColors.Danger),
+                        text = if (deleteSaved) "Unfollow & delete" else "Unfollow",
+                        style = PodType.cardTitle.copy(color = PodColors.Danger, fontSize = 13.sp),
                     )
                 }
             },
             dismissButton = {
                 TextButton(onClick = { confirmUnfollowOpen = false }) {
-                    Text("CANCEL", style = PodType.mono)
+                    Text("Cancel", style = PodType.cardSub)
                 }
             },
         )
@@ -568,7 +568,7 @@ private fun ShowDetailScreen(
                     .padding(horizontal = 22.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                Text("PER-SHOW OVERRIDES", style = PodType.kicker)
+                Text("Per-show overrides", style = PodType.kicker)
                 Text(show.title, style = PodType.cardTitle.copy(fontSize = 20.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
 
                 Row(
@@ -577,7 +577,7 @@ private fun ShowDetailScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text("Playback speed", style = PodType.cardTitle)
-                    SmallGoldPill(speed?.let { formatSpeed(it) } ?: "GLOBAL") {
+                    SmallGoldPill(speed?.let { formatSpeed(it) } ?: "Global") {
                         speed = when (speed) {
                             null -> 1.0f
                             1.0f -> 1.25f
@@ -593,7 +593,7 @@ private fun ShowDetailScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text("Auto-skip intro", style = PodType.cardTitle)
-                    SmallGoldPill(if (intro == 0) "OFF" else "${intro}s") {
+                    SmallGoldPill(if (intro == 0) "Off" else "${intro}s") {
                         intro = when (intro) { 0 -> 15; 15 -> 30; 30 -> 45; 45 -> 60; else -> 0 }
                     }
                 }
@@ -603,7 +603,7 @@ private fun ShowDetailScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text("Auto-skip outro", style = PodType.cardTitle)
-                    SmallGoldPill(if (outro == 0) "OFF" else "${outro}s") {
+                    SmallGoldPill(if (outro == 0) "Off" else "${outro}s") {
                         outro = when (outro) { 0 -> 30; 30 -> 60; 60 -> 90; else -> 0 }
                     }
                 }
@@ -614,7 +614,7 @@ private fun ShowDetailScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text("New episodes", style = PodType.cardTitle)
-                    SmallGoldPill(autoQ.label.uppercase()) {
+                    SmallGoldPill(autoQ.label) {
                         val all = AutoQueueMode.entries
                         autoQ = all[(all.indexOf(autoQ) + 1) % all.size]
                     }
@@ -656,7 +656,7 @@ private fun ShowDetailScreen(
                             }
                             .padding(horizontal = 16.dp, vertical = 10.dp),
                     ) {
-                        Text("UNFOLLOW", style = PodType.mono.copy(color = PodColors.Danger, fontSize = 12.sp))
+                        Text("Unfollow", style = PodType.cardTitle.copy(color = PodColors.Danger, fontSize = 13.sp))
                     }
                     Box(
                         modifier = Modifier
@@ -668,7 +668,7 @@ private fun ShowDetailScreen(
                             }
                             .padding(horizontal = 22.dp, vertical = 10.dp),
                     ) {
-                        Text("SAVE", style = PodType.mono.copy(color = PodColors.OnGold, fontSize = 12.sp))
+                        Text("Save", style = PodType.cardTitle.copy(color = PodColors.OnGold, fontSize = 13.sp))
                     }
                 }
                 Spacer(Modifier.height(10.dp))
@@ -687,6 +687,6 @@ private fun SmallGoldPill(text: String, onClick: () -> Unit) {
             .clickable { onClick() }
             .padding(horizontal = 12.dp, vertical = 6.dp),
     ) {
-        Text(text, style = PodType.monoGold.copy(fontSize = 12.sp))
+        Text(text, style = PodType.cardTitle.copy(color = PodColors.GoldBright, fontSize = 13.sp))
     }
 }

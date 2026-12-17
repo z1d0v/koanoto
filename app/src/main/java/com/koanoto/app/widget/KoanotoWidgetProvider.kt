@@ -19,12 +19,12 @@ class KoanotoWidgetProvider : AppWidgetProvider() {
         private const val ACTION_SKIP_FWD = "com.koanoto.app.WIDGET_FWD"
 
         @Volatile private var lastTitle: String = "Ready to listen"
-        @Volatile private var lastMeta: String = "KOANOTO"
+        @Volatile private var lastMeta: String = "Koanoto"
         @Volatile private var lastPlaying: Boolean = false
 
         fun updateAll(context: Context, title: String, meta: String, playing: Boolean) {
             lastTitle = title.ifBlank { "Ready to listen" }
-            lastMeta = meta.ifBlank { "KOANOTO" }
+            lastMeta = meta.ifBlank { "Koanoto" }
             lastPlaying = playing
             val mgr = AppWidgetManager.getInstance(context)
             val ids = mgr.getAppWidgetIds(ComponentName(context, KoanotoWidgetProvider::class.java))

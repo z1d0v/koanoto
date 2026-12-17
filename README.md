@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/z1d0v/koanoto/actions/workflows/android-ci.yml/badge.svg)](https://github.com/z1d0v/koanoto/actions/workflows/android-ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-C5A164.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-0.8.0-C5A164.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.9.0-C5A164.svg)](CHANGELOG.md)
 [![Android API 26+](https://img.shields.io/badge/Android-8.0%2B%20(API%2026%2B)-3DDC84.svg)](app/build.gradle.kts)
 [![Kotlin 2.0](https://img.shields.io/badge/Kotlin-2.0-7F52FF.svg)](build.gradle.kts)
 
@@ -28,8 +28,8 @@ Koanoto is designed to feel like a calm, purposeful listening instrument rather 
 
 Koanoto is organized around four focused tabs:
 
-- **Inbox** — New episodes strictly from the shows you follow. Tap any episode to read its Show Notes, swipe left to **Save**, swipe right to remove, pull down to refresh, or long-press for multi-select (**Save**, **Listened**, **Delete** — all with `UNDO`).
-- **Saved** — Only the episodes you intentionally kept to listen to, plus **Recently Played** below. Toggle sort order (**Last saved** ↔ **Published**), play directly, swipe left to download for offline listening, swipe right to remove, or long-press for bulk download/removal.
+- **Inbox** — New episodes strictly from the shows you follow. Tap any episode to read its Show Notes, swipe left to **Save**, swipe right to remove, pull down to refresh, or long-press for multi-select (**Save**, **Listened**, **Delete** — all with **Undo**).
+- **Saved** — Only the episodes you intentionally kept to listen to (plus any local audio files you sideload), with **Recently Played** below (last 5 within 7 days). Toggle sort order (**Last saved** ↔ **Published**), play directly, swipe left to download for offline listening, swipe right to remove, or long-press for bulk download/removal.
 - **Subs** — Clean 3-column covers-only grid with champagne-gold unread dots and a single-tap sort cycle (**Last added** → **A–Z** → **Recent**). Inside each show: episode archive search, **All / Unplayed** filter, per-show speed/skip/notification overrides, and non-destructive unfollow (never stops current playback and asks before deleting saved episodes).
 - **Discover** — Live search via Apple's iTunes directory, full show & episode notes preview, swipe left to save a single episode without following the show, direct RSS URLs (including private feeds with HTTP Basic Auth), and OPML import.
 
@@ -47,10 +47,11 @@ Switch seamlessly between **System**, **Dark** (pure `#000000` OLED black + flat
 
 ## Features
 
-- **Focused Now Playing:** Pull down anywhere at the top to collapse, ambient cover-art spotlight glow, scroll down directly into full-width Show Notes below the controls, concentric mini-player with inline progress rail and remaining time, one-tap speed cycling (`1×` → `1.25×` → `1.5×`), configurable skip intervals, smart pause rewind, optional spoken-word **Volume leveling** (native Android compressor + limiter), fade-out sleep timer, and one-tap **Share** (including current timestamp).
+- **Focused Now Playing:** Pull down anywhere at the top to collapse, tap the show name to jump straight to that podcast's page, ambient cover-art spotlight glow, scroll down directly into full-width Show Notes below the controls, concentric mini-player with inline progress rail and remaining time, one-tap speed cycling (`1×` → `1.25×` → `1.5×`), configurable skip intervals, smart pause rewind, optional spoken-word **Volume leveling** (native Android compressor + limiter), fade-out sleep timer, and one-tap **Share** (including current timestamp).
 - **Rich Local Show Notes:** Parsed directly from each podcast's RSS/Atom XML (`<content:encoded>` / `<description>` / `<itunes:summary>`) with clickable links, selectable text, clean bullet lists, and tappable `MM:SS` / `H:MM:SS` timestamps that jump straight to that moment.
+- **Local Audio Sideloading:** Add `.mp3`, `.m4a`, `.m4b`, `.opus`, `.wav`, `.aac`, `.ogg`, or `.flac` files directly to **Saved** via Android **Share** / **Open with Koanoto** or **Settings → Add audio file to Saved** — reads embedded title, duration, and cover art with full speed, resume, and sleep-timer support, without cluttering Subs or Inbox.
 - **Offline, Background Sync & Storage Control:** Conditional HTTP (`ETag` / `If-Modified-Since` `304`), canonical redirect deduplication, resumable HTTP `Range` downloads with mid-flight cancel, optional **Background feed refresh** (off by default), opt-in per-show **New episode notifications**, optional **Auto-download Saved on Wi-Fi**, auto-delete after finishing, and an in-app **Manage Storage** breakdown.
-- **System & Car Integration:** Foreground `MediaBrowserServiceCompat` survives swiping the app from Android Recents while playing, lock-screen & Bluetooth controls, **Android Auto** browse tree (**Saved** & **Inbox**), a minimal OLED home-screen widget, and native intent handling for `podcast://`, `pcast://`, `itpc://`, `feed://`, and `.opml` files.
+- **System & Car Integration:** Foreground `MediaBrowserServiceCompat` survives swiping the app from Android Recents while playing, lock-screen & Bluetooth controls, **Android Auto** browse tree (**Saved** & **Inbox**), a minimal OLED home-screen widget, and native intent handling for `podcast://`, `pcast://`, `itpc://`, `feed://`, `.opml`, and local `audio/*` files.
 - **Full Portability:** Standard **OPML** import/export, single-file local **JSON backup & restore**, and a local diagnostic log export.
 
 ---
@@ -88,7 +89,7 @@ Requires **JDK 17** and **Android SDK 35**:
 # Run unit tests (RSS/Atom, rich show notes, deduplication, OPML, backup)
 ./gradlew testDebugUnitTest
 
-# Build R8-minified release APK -> app/build/outputs/apk/release/koanoto-v0.8.0.apk
+# Build R8-minified release APK -> app/build/outputs/apk/release/koanoto-v0.9.0.apk
 ./gradlew :app:assembleRelease
 ```
 

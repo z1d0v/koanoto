@@ -32,10 +32,9 @@
             android:layout_height="wrap_content"
             android:ellipsize="end"
             android:maxLines="1"
-            android:text="KOANOTO"
+            android:text="Koanoto"
             android:textColor="#FFC5A164"
-            android:textSize="10sp"
-            android:letterSpacing="0.1" />
+            android:textSize="11sp" />
 
         <TextView
             android:id="@+id/widget_title"

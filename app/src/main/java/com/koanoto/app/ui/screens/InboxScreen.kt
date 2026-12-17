@@ -100,8 +100,8 @@ fun InboxScreen(vm: PodcastViewModel) {
                             Icon(Icons.Rounded.Close, contentDescription = "Cancel selection", tint = PodColors.IvorySoft, modifier = Modifier.size(18.dp))
                         }
                         Text(
-                            text = "${selectedIds.size} SELECTED",
-                            style = PodType.monoGold.copy(fontSize = 12.sp, letterSpacing = 1.2.sp),
+                            text = "${selectedIds.size} selected",
+                            style = PodType.kicker,
                         )
                     }
                     Box(
@@ -112,11 +112,11 @@ fun InboxScreen(vm: PodcastViewModel) {
                             .clickable {
                                 selectedIds = if (allSelected) emptySet() else episodes.map { it.id }.toSet()
                             }
-                            .padding(horizontal = 11.dp, vertical = 6.dp),
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
                     ) {
                         Text(
-                            text = if (allSelected) "DESELECT ALL" else "SELECT ALL",
-                            style = PodType.mono.copy(fontSize = 12.sp, letterSpacing = 1.0.sp),
+                            text = if (allSelected) "Deselect all" else "Select all",
+                            style = PodType.cardSub.copy(fontSize = 12.sp, color = PodColors.IvorySoft),
                         )
                     }
                 }
@@ -143,7 +143,7 @@ fun InboxScreen(vm: PodcastViewModel) {
                     ) {
                         Icon(Icons.Rounded.BookmarkAdd, contentDescription = "Save selected", tint = PodColors.GoldBright, modifier = Modifier.size(15.dp))
                         Spacer(Modifier.width(5.dp))
-                        Text("SAVE", style = PodType.monoGold.copy(fontSize = 12.sp, letterSpacing = 1.0.sp))
+                        Text("Save", style = PodType.cardTitle.copy(color = PodColors.GoldBright, fontSize = 12.sp))
                     }
                     Row(
                         modifier = Modifier
@@ -162,7 +162,7 @@ fun InboxScreen(vm: PodcastViewModel) {
                     ) {
                         Icon(Icons.Rounded.CheckCircleOutline, contentDescription = "Mark listened", tint = PodColors.IvorySoft, modifier = Modifier.size(15.dp))
                         Spacer(Modifier.width(5.dp))
-                        Text("LISTENED", style = PodType.mono.copy(color = PodColors.Ivory, fontSize = 12.sp, letterSpacing = 1.0.sp))
+                        Text("Listened", style = PodType.cardTitle.copy(color = PodColors.Ivory, fontSize = 12.sp))
                     }
                     Row(
                         modifier = Modifier
@@ -181,7 +181,7 @@ fun InboxScreen(vm: PodcastViewModel) {
                     ) {
                         Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete selected", tint = PodColors.Danger, modifier = Modifier.size(15.dp))
                         Spacer(Modifier.width(5.dp))
-                        Text("DELETE", style = PodType.mono.copy(color = PodColors.Danger, fontSize = 12.sp, letterSpacing = 1.0.sp))
+                        Text("Delete", style = PodType.cardTitle.copy(color = PodColors.Danger, fontSize = 12.sp))
                     }
                 }
             }
@@ -256,7 +256,7 @@ fun InboxScreen(vm: PodcastViewModel) {
                                     .clickable { vm.selectTab(AppTab.DISCOVER) }
                                     .padding(horizontal = 20.dp, vertical = 11.dp),
                             ) {
-                                Text("DISCOVER SHOWS", style = PodType.monoGold.copy(fontSize = 12.sp, letterSpacing = 1.4.sp))
+                                Text("Discover shows", style = PodType.cardTitle.copy(color = PodColors.GoldBright, fontSize = 13.sp))
                             }
                         }
                     }
@@ -274,8 +274,8 @@ fun InboxScreen(vm: PodcastViewModel) {
                             enableSwipeLeft = !selectionMode,
                             dismissOnRight = true,
                             dismissOnLeft = true,
-                            rightLabel = "REMOVE",
-                            leftLabel = "SAVE",
+                            rightLabel = "Remove",
+                            leftLabel = "Save",
                             onSwipeRight = { vm.swipeInboxDismiss(ep) },
                             onSwipeLeft = { vm.swipeInboxToQueue(ep) },
                         ) {

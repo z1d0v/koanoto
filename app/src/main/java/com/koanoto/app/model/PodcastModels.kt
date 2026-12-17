@@ -217,10 +217,10 @@ fun formatRelativeDate(epochMs: Long): String {
     val now = System.currentTimeMillis()
     val diffDays = ((now - epochMs) / 86_400_000L)
     return when {
-        diffDays <= 0L -> "TODAY"
-        diffDays == 1L -> "YESTERDAY"
-        diffDays < 7L -> "${diffDays}D AGO"
-        else -> SimpleDateFormat("MMM d", Locale.US).format(Date(epochMs)).uppercase(Locale.US)
+        diffDays <= 0L -> "Today"
+        diffDays == 1L -> "Yesterday"
+        diffDays < 7L -> "${diffDays}d ago"
+        else -> SimpleDateFormat("MMM d", Locale.US).format(Date(epochMs))
     }
 }
 
