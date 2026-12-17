@@ -55,6 +55,7 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
     private val player = app.player
 
     val settings: StateFlow<AppSettings> = settingsStore.settings
+    val recentSearches: StateFlow<List<String>> = settingsStore.recentSearches
     val playback: StateFlow<PlaybackState> = player.state
     val downloadProgress: StateFlow<Map<Long, Float>> = app.downloadManager.progress
 
@@ -418,9 +419,18 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
             _searchResults.value = emptyList()
             return
         }
+        settingsStore.addRecentSearch(q)
         searchJob = viewModelScope.launch {
             executeSearch(q, showErrorToast = true)
         }
+    }
+
+    fun recordSearchHistory(query: String) {
+        settingsStore.addRecentSearch(query)
+    }
+
+    fun removeRecentSearch(query: String) {
+        settingsStore.removeRecentSearch(query)
     }
 
     private suspend fun executeSearch(query: String, showErrorToast: Boolean) {

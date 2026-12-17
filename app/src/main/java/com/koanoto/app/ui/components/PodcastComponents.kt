@@ -456,7 +456,7 @@ fun BottomDockBar(
     val items = listOf(
         AppTab.INBOX to Icons.Rounded.Inbox,
         AppTab.QUEUE to Icons.Rounded.Bookmark,
-        AppTab.SUBS to Icons.Rounded.Subscriptions,
+        AppTab.SUBS to Icons.Rounded.GridView,
         AppTab.DISCOVER to Icons.Rounded.Search,
     )
 
@@ -837,6 +837,8 @@ fun EpisodeRow(
                 Text(
                     text = episode.title,
                     style = PodType.cardTitle.copy(
+                        fontSize = 15.sp,
+                        lineHeight = 20.sp,
                         color = when {
                             isPlayingNow -> PodColors.GoldBright
                             episode.state == EpisodeState.PLAYED -> PodColors.Muted
@@ -869,7 +871,8 @@ fun EpisodeRow(
                     if (meta.isNotBlank()) {
                         Text(
                             text = meta,
-                            style = PodType.mono.copy(
+                            style = PodType.cardSub.copy(
+                                fontSize = 13.sp,
                                 color = if (isPlayingNow) PodColors.Gold else PodColors.Muted,
                             ),
                         )
@@ -879,7 +882,7 @@ fun EpisodeRow(
                             Icons.Rounded.DownloadDone,
                             contentDescription = "Downloaded",
                             tint = PodColors.Green,
-                            modifier = Modifier.size(12.dp),
+                            modifier = Modifier.size(13.dp),
                         )
                     }
                     if (downloadFraction != null && !showDownloadButton) {
@@ -914,17 +917,6 @@ fun EpisodeRow(
                             onClick = onToggleDownload,
                         )
                     }
-                    IconButton(
-                        onClick = onMore,
-                        modifier = Modifier.size(38.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.MoreVert,
-                            contentDescription = "Episode actions",
-                            tint = PodColors.Muted,
-                            modifier = Modifier.size(22.dp),
-                        )
-                    }
                 }
             }
         }
@@ -946,11 +938,6 @@ fun EpisodeRow(
             }
         }
     }
-    HorizontalDivider(
-        color = PodColors.Border,
-        thickness = 0.6.dp,
-        modifier = Modifier.padding(horizontal = 20.dp),
-    )
 }
 
 @Composable
@@ -1127,6 +1114,7 @@ fun EpisodeNotesSheet(
     isQueued: Boolean = false,
     onToggleQueue: (() -> Unit)? = null,
     onToggleDownload: (() -> Unit)? = null,
+    onTogglePlayed: (() -> Unit)? = null,
     onJumpToSec: ((Double) -> Unit)? = null,
 ) {
     val context = LocalContext.current
@@ -1211,6 +1199,25 @@ fun EpisodeNotesSheet(
                             imageVector = if (episode.isDownloaded) Icons.Rounded.DownloadDone else Icons.Rounded.ArrowDownward,
                             contentDescription = if (episode.isDownloaded) "Remove download" else "Download",
                             tint = if (episode.isDownloaded) PodColors.Green else PodColors.IvorySoft,
+                            modifier = Modifier.size(21.dp),
+                        )
+                    }
+                }
+                if (onTogglePlayed != null) {
+                    val isPlayed = episode.state == EpisodeState.PLAYED
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(PodColors.SurfaceElev)
+                            .border(1.dp, PodColors.Border, CircleShape)
+                            .clickable { onTogglePlayed() },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = if (isPlayed) Icons.Rounded.CheckCircle else Icons.Rounded.CheckCircleOutline,
+                            contentDescription = if (isPlayed) "Mark unplayed" else "Mark listened",
+                            tint = if (isPlayed) PodColors.Green else PodColors.IvorySoft,
                             modifier = Modifier.size(21.dp),
                         )
                     }

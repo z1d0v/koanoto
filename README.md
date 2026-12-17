@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/z1d0v/koanoto/actions/workflows/android-ci.yml/badge.svg)](https://github.com/z1d0v/koanoto/actions/workflows/android-ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-C5A164.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-0.9.2-C5A164.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.9.3-C5A164.svg)](CHANGELOG.md)
 [![Android API 26+](https://img.shields.io/badge/Android-8.0%2B%20(API%2026%2B)-3DDC84.svg)](app/build.gradle.kts)
 [![Kotlin 2.0](https://img.shields.io/badge/Kotlin-2.0-7F52FF.svg)](build.gradle.kts)
 
@@ -89,7 +89,7 @@ Requires **JDK 17** and **Android SDK 36**:
 # Run unit tests (RSS/Atom, rich show notes, deduplication, OPML, backup)
 ./gradlew testDebugUnitTest
 
-# Build R8-minified release APK -> app/build/outputs/apk/release/koanoto-v0.9.2.apk
+# Build R8-minified release APK -> app/build/outputs/apk/release/koanoto-v0.9.3.apk
 ./gradlew :app:assembleRelease
 
 # Build Play Store App Bundle -> app/build/outputs/bundle/release/app-release.aab

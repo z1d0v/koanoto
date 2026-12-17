@@ -35,7 +35,6 @@ import com.koanoto.app.theme.PodColors
 import com.koanoto.app.theme.PodType
 import com.koanoto.app.ui.PodcastViewModel
 import com.koanoto.app.ui.components.BrandMark
-import com.koanoto.app.ui.components.EpisodeActionSheet
 import com.koanoto.app.ui.components.EpisodeNotesSheet
 import com.koanoto.app.ui.components.EpisodeRow
 import com.koanoto.app.ui.components.TactileSwipeRow
@@ -51,7 +50,6 @@ fun InboxScreen(vm: PodcastViewModel) {
     val dlProgress by vm.downloadProgress.collectAsState()
     val refreshing by vm.refreshing.collectAsState()
 
-    var actionEpisode by remember { mutableStateOf<Episode?>(null) }
     var notesEpisode by remember { mutableStateOf<Episode?>(null) }
     var selectedIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
     val selectionMode = selectedIds.isNotEmpty()
@@ -62,7 +60,6 @@ fun InboxScreen(vm: PodcastViewModel) {
     LaunchedEffect(reselectTick) {
         if (reselectTick > 0) {
             selectedIds = emptySet()
-            actionEpisode = null
             notesEpisode = null
             if (listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0) {
                 listState.animateScrollToItem(0)
@@ -316,29 +313,13 @@ fun InboxScreen(vm: PodcastViewModel) {
                                     selectedIds = if (isSelected) selectedIds - ep.id else selectedIds + ep.id
                                 },
                                 onQuickQueue = { vm.swipeInboxToQueue(ep) },
-                                onMore = { actionEpisode = ep },
+                                onMore = {},
                             )
                         }
                     }
                 }
             }
         }
-    }
-
-    actionEpisode?.let { ep ->
-        EpisodeActionSheet(
-            episode = ep,
-            isQueued = ep.id in queuedIds,
-            onDismiss = { actionEpisode = null },
-            onShowNotes = { notesEpisode = ep },
-            onPlayNext = { vm.addToQueue(ep, toFront = true) },
-            onAddEnd = { vm.swipeInboxToQueue(ep) },
-            onToggleDownload = { vm.toggleDownload(ep) },
-            onTogglePlayed = {
-                if (ep.state == EpisodeState.PLAYED) vm.markUnplayed(ep) else vm.markPlayed(ep)
-            },
-            onArchive = { vm.swipeInboxDismiss(ep) },
-        )
     }
 
     notesEpisode?.let { ep ->
@@ -350,6 +331,9 @@ fun InboxScreen(vm: PodcastViewModel) {
             isQueued = latestEp.id in queuedIds,
             onToggleQueue = { vm.toggleQueueMembership(latestEp) },
             onToggleDownload = { vm.toggleDownload(latestEp) },
+            onTogglePlayed = {
+                if (latestEp.state == EpisodeState.PLAYED) vm.markUnplayed(latestEp) else vm.markPlayed(latestEp)
+            },
             onJumpToSec = { sec -> vm.playEpisodeAt(latestEp, sec) },
         )
     }

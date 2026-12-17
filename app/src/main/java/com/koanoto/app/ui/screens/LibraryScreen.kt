@@ -28,7 +28,10 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -39,7 +42,6 @@ import com.koanoto.app.theme.PodColors
 import com.koanoto.app.theme.PodType
 import com.koanoto.app.ui.PodcastViewModel
 import com.koanoto.app.ui.components.BrandMark
-import com.koanoto.app.ui.components.EpisodeActionSheet
 import com.koanoto.app.ui.components.EpisodeNotesSheet
 import com.koanoto.app.ui.components.EpisodeRow
 import com.koanoto.app.ui.components.EpisodeStatusIndicator
@@ -58,6 +60,9 @@ fun LibraryScreen(vm: PodcastViewModel) {
     val dlProgress by vm.downloadProgress.collectAsState()
     val refreshing by vm.refreshing.collectAsState()
     val haptic = LocalHapticFeedback.current
+    val mutedColorFilter = remember {
+        ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0.15f) })
+    }
     var longPressedShow by remember { mutableStateOf<PodcastShow?>(null) }
     var unfollowFromGrid by remember { mutableStateOf<PodcastShow?>(null) }
     val gridListState = rememberLazyListState()
@@ -216,14 +221,19 @@ fun LibraryScreen(vm: PodcastViewModel) {
                                         model = s.artworkUrl,
                                         contentDescription = s.title,
                                         contentScale = ContentScale.Crop,
-                                        modifier = Modifier.fillMaxSize(),
+                                        colorFilter = if (s.isMuted) mutedColorFilter else null,
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .alpha(if (s.isMuted) 0.55f else 1f),
                                     )
                                 } else {
                                     Text(
                                         s.title,
                                         style = PodType.cardSub,
                                         maxLines = 2,
-                                        modifier = Modifier.padding(10.dp),
+                                        modifier = Modifier
+                                            .padding(10.dp)
+                                            .alpha(if (s.isMuted) 0.55f else 1f),
                                     )
                                 }
                                 if (s.isMuted) {
@@ -233,14 +243,13 @@ fun LibraryScreen(vm: PodcastViewModel) {
                                             .padding(7.dp)
                                             .size(22.dp)
                                             .clip(CircleShape)
-                                            .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.72f))
-                                            .border(0.75.dp, PodColors.Border, CircleShape),
+                                            .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.62f)),
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         Icon(
                                             imageVector = Icons.AutoMirrored.Rounded.VolumeOff,
                                             contentDescription = "Muted",
-                                            tint = PodColors.Muted,
+                                            tint = PodColors.IvorySoft.copy(alpha = 0.8f),
                                             modifier = Modifier.size(13.dp),
                                         )
                                     }
@@ -435,7 +444,6 @@ private fun ShowDetailScreen(
     onToggleMuted: () -> Unit,
     onUnsubscribe: (deleteSaved: Boolean) -> Unit,
 ) {
-    var actionEpisode by remember { mutableStateOf<Episode?>(null) }
     var notesEpisode by remember { mutableStateOf<Episode?>(null) }
     var showSettingsOpen by remember { mutableStateOf(false) }
     var confirmUnfollowOpen by remember { mutableStateOf(false) }
@@ -628,26 +636,12 @@ private fun ShowDetailScreen(
                             onOpenNotes = { notesEpisode = ep },
                             onQuickQueue = { onToggleQueue(ep) },
                             onToggleDownload = { onToggleDownload(ep) },
-                            onMore = { actionEpisode = ep },
+                            onMore = {},
                         )
                     }
                 }
             }
         }
-    }
-
-    actionEpisode?.let { ep ->
-        EpisodeActionSheet(
-            episode = ep,
-            isQueued = ep.id in queuedIds,
-            onDismiss = { actionEpisode = null },
-            onShowNotes = { notesEpisode = ep },
-            onPlayNext = { onQueueFront(ep) },
-            onAddEnd = { onQueueEnd(ep) },
-            onToggleDownload = { onToggleDownload(ep) },
-            onTogglePlayed = { onTogglePlayed(ep) },
-            onArchive = { onArchive(ep) },
-        )
     }
 
     notesEpisode?.let { ep ->
@@ -659,6 +653,7 @@ private fun ShowDetailScreen(
             isQueued = latestEp.id in queuedIds,
             onToggleQueue = { onToggleQueue(latestEp) },
             onToggleDownload = { onToggleDownload(latestEp) },
+            onTogglePlayed = { onTogglePlayed(latestEp) },
             onJumpToSec = { sec -> onPlayAt(latestEp, sec) },
         )
     }

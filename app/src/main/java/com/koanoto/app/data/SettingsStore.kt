@@ -16,6 +16,31 @@ class SettingsStore(context: Context) {
     private val _settings = MutableStateFlow(load())
     val settings: StateFlow<AppSettings> = _settings.asStateFlow()
 
+    private val _recentSearches = MutableStateFlow(loadRecentSearches())
+    val recentSearches: StateFlow<List<String>> = _recentSearches.asStateFlow()
+
+    private fun loadRecentSearches(): List<String> = prefs
+        .getString("recent_searches", "")
+        .orEmpty()
+        .split('\n')
+        .map { it.trim() }
+        .filter { it.isNotBlank() }
+        .take(5)
+
+    fun addRecentSearch(query: String) {
+        val clean = query.trim()
+        if (clean.length < 2) return
+        val next = (listOf(clean) + _recentSearches.value.filterNot { it.equals(clean, ignoreCase = true) }).take(5)
+        _recentSearches.value = next
+        prefs.edit().putString("recent_searches", next.joinToString("\n")).apply()
+    }
+
+    fun removeRecentSearch(query: String) {
+        val next = _recentSearches.value.filterNot { it.equals(query, ignoreCase = true) }
+        _recentSearches.value = next
+        prefs.edit().putString("recent_searches", next.joinToString("\n")).apply()
+    }
+
     private fun load(): AppSettings = AppSettings(
         themeMode = ThemeMode.fromId(prefs.getString("theme_mode", ThemeMode.SYSTEM.id)),
         artworkPreference = ArtworkPreference.fromId(prefs.getString("artwork_preference", ArtworkPreference.EPISODE.id)),

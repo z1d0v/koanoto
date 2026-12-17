@@ -54,13 +54,11 @@ fun NowPlayingSheet(
 ) {
     val pb by vm.playback.collectAsState()
     val settings by vm.settings.collectAsState()
-    val queuedIds by vm.queuedEpisodeIds.collectAsState()
     val coverBg by vm.coverBackground.collectAsState()
     val haptic = LocalHapticFeedback.current
     val context = LocalContext.current
 
     val ep = pb.episode ?: return
-    val isSaved = ep.id in queuedIds
     val targetBg = if (settings.matchCoverBackground && coverBg != null) {
         if (PodColors.IsDark) coverBg!!.dark else coverBg!!.light
     } else {
@@ -135,7 +133,9 @@ fun NowPlayingSheet(
             .background(animBg)
             .nestedScroll(pullCollapseConnection),
     ) {
-        val viewportHeight = maxHeight
+        val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+        val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        val safeViewportHeight = (maxHeight - statusBarTop - navBarBottom).coerceAtLeast(480.dp)
 
         Column(
             modifier = Modifier
@@ -148,8 +148,8 @@ fun NowPlayingSheet(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = viewportHeight - 64.dp)
-                    .padding(horizontal = 24.dp, vertical = 12.dp),
+                    .heightIn(min = safeViewportHeight)
+                    .padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 44.dp),
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
                 // Minimal top bar: Collapse left, Handle center, Share & Sleep right
@@ -223,7 +223,7 @@ fun NowPlayingSheet(
                 ) {
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth(0.86f)
+                            .fillMaxWidth(0.82f)
                             .aspectRatio(1f)
                             .clip(cardShape)
                             .background(PodColors.Surface),
@@ -386,25 +386,6 @@ fun NowPlayingSheet(
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 vm.skipForward()
                             }
-                        }
-
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.CenterEnd)
-                                .size(48.dp)
-                                .clip(CircleShape)
-                                .clickable {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    vm.toggleQueueMembership(ep)
-                                },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = if (isSaved) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
-                                contentDescription = if (isSaved) "Remove from Saved" else "Save episode",
-                                tint = if (isSaved) PodColors.GoldBright else PodColors.IvorySoft,
-                                modifier = Modifier.size(27.dp),
-                            )
                         }
                     }
                 }

@@ -57,6 +57,7 @@ fun DiscoverScreen(
 ) {
     val query by vm.searchQuery.collectAsState()
     val results by vm.searchResults.collectAsState()
+    val recentSearches by vm.recentSearches.collectAsState()
     val searching by vm.searching.collectAsState()
     val shows by vm.shows.collectAsState()
     val queue by vm.queue.collectAsState()
@@ -192,18 +193,63 @@ fun DiscoverScreen(
         }
 
         if (query.trim().length < 2) {
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp, vertical = 28.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Text("Search podcasts", style = PodType.cardTitle)
-                Text(
-                    "Type a show name, host, or topic — nothing is sent until you search. You can also add an RSS URL or import OPML above.",
-                    style = PodType.cardSub,
-                )
+            if (recentSearches.isEmpty()) {
+                Spacer(modifier = Modifier.weight(1f))
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    contentPadding = PaddingValues(top = 6.dp, bottom = 24.dp),
+                ) {
+                    item {
+                        Text(
+                            text = "Recent searches",
+                            style = PodType.kicker,
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                        )
+                    }
+                    items(recentSearches, key = { "recent-q-$it" }) { term ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    vm.updateSearchQuery(term)
+                                    vm.performSearch()
+                                    keyboard?.hide()
+                                    focusManager.clearFocus()
+                                }
+                                .padding(start = 20.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.History,
+                                contentDescription = null,
+                                tint = PodColors.Muted,
+                                modifier = Modifier.size(19.dp),
+                            )
+                            Text(
+                                text = term,
+                                style = PodType.cardTitle.copy(fontSize = 15.sp),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            IconButton(
+                                onClick = { vm.removeRecentSearch(term) },
+                                modifier = Modifier.size(40.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = "Remove",
+                                    tint = PodColors.Muted,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
+                    }
+                }
             }
         } else if (results.isEmpty() && !searching) {
             Column(
@@ -232,6 +278,7 @@ fun DiscoverScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable {
+                                vm.recordSearchHistory(query)
                                 keyboard?.hide()
                                 focusManager.clearFocus()
                                 vm.openDiscoverPreview(item)
@@ -279,11 +326,6 @@ fun DiscoverScreen(
                             },
                         )
                     }
-                    HorizontalDivider(
-                        color = PodColors.Border,
-                        thickness = 0.6.dp,
-                        modifier = Modifier.padding(horizontal = 20.dp),
-                    )
                 }
             }
         }
@@ -685,7 +727,7 @@ private fun DiscoverShowDetailScreen(
                                     ) {
                                         Text(
                                             text = ep.title,
-                                            style = PodType.cardTitle,
+                                            style = PodType.cardTitle.copy(fontSize = 15.sp, lineHeight = 20.sp),
                                             maxLines = 2,
                                             overflow = TextOverflow.Ellipsis,
                                         )
@@ -694,7 +736,7 @@ private fun DiscoverShowDetailScreen(
                                             formatRelativeDate(ep.publishedAt),
                                         ).filter { it.isNotBlank() }.joinToString(" · ")
                                         if (epMeta.isNotBlank()) {
-                                            Text(epMeta, style = PodType.mono.copy(fontSize = 12.sp))
+                                            Text(epMeta, style = PodType.cardSub.copy(fontSize = 13.sp))
                                         }
                                         if (ep.summary.isNotBlank()) {
                                             Text(
@@ -722,11 +764,6 @@ private fun DiscoverShowDetailScreen(
                                     }
                                 }
                             }
-                            HorizontalDivider(
-                                color = PodColors.Border,
-                                thickness = 0.6.dp,
-                                modifier = Modifier.padding(horizontal = 20.dp),
-                            )
                         }
                     }
                 }

@@ -2,6 +2,17 @@
 
 All notable changes to **Koanoto (公案音)** are documented here.
 
+## [0.9.3] - 2026-12-17
+
+### Added
+- **Local recent searches:** Discover stays completely empty by default and quietly remembers your last 5 committed searches on-device (tap to search again, `×` to remove).
+- **Mark listened in Episode Notes:** Moved the listened/unplayed toggle directly into the episode page alongside Play, Save, Download, and Share.
+
+### Changed
+- **Subs tab icon & muted covers:** Switched the Subs dock icon to a clean 2×2 grid (`GridView`) without a play triangle; muted covers in Subs now render desaturated and dimmed with a subtle corner mute glyph for instant glanceability.
+- **Cleaner episode lists:** Removed horizontal divider lines across Inbox, Saved, Subs, and Discover; removed the 3-dots (`⋮`) button from episode rows so Inbox shows only the Save bookmark with wider room for titles; aligned Inbox and list font sizes (`15sp` titles, `14sp` show names, `13sp` metadata) with Saved.
+- **Now Playing polish & clearance:** Removed the Save bookmark icon from the player transport row, subtracted exact system bar insets, and added generous bottom breathing room (`44dp`) so Play/Skip/Speed controls sit cleanly above Android's navigation bar.
+
 ## [0.9.2] - 2026-12-17
 
 ### Added

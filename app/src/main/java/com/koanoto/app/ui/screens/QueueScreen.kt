@@ -446,11 +446,6 @@ fun QueueScreen(vm: PodcastViewModel) {
                                         }
                                     }
                                 }
-                                HorizontalDivider(
-                                    color = PodColors.Border,
-                                    thickness = 0.6.dp,
-                                    modifier = Modifier.padding(horizontal = 20.dp),
-                                )
                             }
                         }
                     }
@@ -500,7 +495,7 @@ fun QueueScreen(vm: PodcastViewModel) {
                                     EpisodeStatusIndicator(state = ep.state)
                                     Text(
                                         ep.title,
-                                        style = PodType.cardTitle.copy(fontSize = 14.sp),
+                                        style = PodType.cardTitle.copy(fontSize = 15.sp),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )
@@ -531,13 +526,13 @@ fun QueueScreen(vm: PodcastViewModel) {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     vm.playEpisode(ep, expand = true)
                                 },
-                                modifier = Modifier.size(34.dp),
+                                modifier = Modifier.size(42.dp),
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.PlayArrow,
                                     contentDescription = "Play",
                                     tint = PodColors.Gold,
-                                    modifier = Modifier.size(20.dp),
+                                    modifier = Modifier.size(25.dp),
                                 )
                             }
                         }
