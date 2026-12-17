@@ -9,6 +9,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -88,6 +89,18 @@ fun QueueScreen(vm: PodcastViewModel) {
         BackHandler { selectedIds = emptySet() }
     }
 
+    val listState = rememberLazyListState()
+    val reselectTick by vm.tabReselectTick.collectAsState()
+    LaunchedEffect(reselectTick) {
+        if (reselectTick > 0) {
+            selectedIds = emptySet()
+            notesEpisode = null
+            if (listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0) {
+                listState.animateScrollToItem(0)
+            }
+        }
+    }
+
     Column(modifier = Modifier.fillMaxSize()) {
         if (selectionMode) {
             val allSelected = queue.isNotEmpty() && selectedIds.size == queue.size
@@ -105,14 +118,14 @@ fun QueueScreen(vm: PodcastViewModel) {
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(34.dp)
+                            .size(40.dp)
                             .clip(CircleShape)
                             .background(PodColors.Surface)
                             .border(1.dp, PodColors.Border, CircleShape)
                             .clickable { selectedIds = emptySet() },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Cancel selection", tint = PodColors.IvorySoft, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Rounded.Close, contentDescription = "Cancel selection", tint = PodColors.IvorySoft, modifier = Modifier.size(20.dp))
                     }
                     Text(
                         text = "${selectedIds.size} selected",
@@ -126,11 +139,11 @@ fun QueueScreen(vm: PodcastViewModel) {
                             .clickable {
                                 selectedIds = if (allSelected) emptySet() else queue.map { it.episode.id }.toSet()
                             }
-                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                            .padding(horizontal = 12.dp, vertical = 7.dp),
                     ) {
                         Text(
                             text = if (allSelected) "None" else "All",
-                            style = PodType.cardSub.copy(fontSize = 12.sp, color = PodColors.IvorySoft),
+                            style = PodType.label.copy(fontSize = 13.sp, color = PodColors.IvorySoft),
                         )
                     }
                 }
@@ -149,12 +162,12 @@ fun QueueScreen(vm: PodcastViewModel) {
                                 selectedIds = emptySet()
                                 vm.bulkDownloadEpisodes(chosen)
                             }
-                            .padding(horizontal = 11.dp, vertical = 7.dp),
+                            .padding(horizontal = 13.dp, vertical = 9.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
-                        Icon(Icons.Rounded.ArrowDownward, contentDescription = "Download selected", tint = PodColors.GoldBright, modifier = Modifier.size(15.dp))
-                        Text("Download", style = PodType.cardTitle.copy(color = PodColors.GoldBright, fontSize = 12.sp))
+                        Icon(Icons.Rounded.ArrowDownward, contentDescription = "Download selected", tint = PodColors.GoldBright, modifier = Modifier.size(17.dp))
+                        Text("Download", style = PodType.cardTitle.copy(color = PodColors.GoldBright, fontSize = 13.sp))
                     }
                     Row(
                         modifier = Modifier
@@ -166,12 +179,12 @@ fun QueueScreen(vm: PodcastViewModel) {
                                 selectedIds = emptySet()
                                 vm.bulkRemoveFromSaved(chosen)
                             }
-                            .padding(horizontal = 12.dp, vertical = 7.dp),
+                            .padding(horizontal = 14.dp, vertical = 9.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
-                        Icon(Icons.Rounded.DeleteOutline, contentDescription = "Remove selected", tint = PodColors.Danger, modifier = Modifier.size(16.dp))
-                        Text("Remove", style = PodType.cardTitle.copy(color = PodColors.Danger, fontSize = 12.sp))
+                        Icon(Icons.Rounded.DeleteOutline, contentDescription = "Remove selected", tint = PodColors.Danger, modifier = Modifier.size(18.dp))
+                        Text("Remove", style = PodType.cardTitle.copy(color = PodColors.Danger, fontSize = 13.sp))
                     }
                 }
             }
@@ -197,14 +210,12 @@ fun QueueScreen(vm: PodcastViewModel) {
                 if (queue.isNotEmpty()) {
                     Row(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(PodColors.Surface)
-                            .border(1.dp, PodColors.BorderGold, RoundedCornerShape(999.dp))
+                            .clip(RoundedCornerShape(10.dp))
                             .clickable {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 vm.updateSettings { it.copy(savedSortOrder = it.savedSortOrder.next()) }
                             }
-                            .padding(horizontal = 12.dp, vertical = 7.dp),
+                            .padding(horizontal = 8.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
@@ -212,11 +223,11 @@ fun QueueScreen(vm: PodcastViewModel) {
                             imageVector = Icons.Rounded.SwapVert,
                             contentDescription = "Sort order",
                             tint = PodColors.Gold,
-                            modifier = Modifier.size(15.dp),
+                            modifier = Modifier.size(18.dp),
                         )
                         Text(
                             text = settings.savedSortOrder.label,
-                            style = PodType.cardTitle.copy(color = PodColors.GoldBright, fontSize = 12.sp),
+                            style = PodType.label.copy(color = PodColors.GoldBright, fontSize = 14.sp),
                         )
                     }
                 }
@@ -243,6 +254,7 @@ fun QueueScreen(vm: PodcastViewModel) {
             }
         } else {
             LazyColumn(
+                state = listState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = 16.dp),
             ) {
@@ -423,13 +435,13 @@ fun QueueScreen(vm: PodcastViewModel) {
                                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                 if (isCurrent) vm.togglePlayPause() else vm.playEpisode(ep, expand = true)
                                             },
-                                            modifier = Modifier.size(38.dp),
+                                            modifier = Modifier.size(46.dp),
                                         ) {
                                             Icon(
                                                 imageVector = if (isCurrentPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                                                 contentDescription = if (isCurrentPlaying) "Pause" else "Play",
                                                 tint = PodColors.GoldBright,
-                                                modifier = Modifier.size(24.dp),
+                                                modifier = Modifier.size(29.dp),
                                             )
                                         }
                                     }

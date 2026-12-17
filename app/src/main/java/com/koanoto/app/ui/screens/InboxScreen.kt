@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -55,6 +56,19 @@ fun InboxScreen(vm: PodcastViewModel) {
     var selectedIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
     val selectionMode = selectedIds.isNotEmpty()
     val haptic = LocalHapticFeedback.current
+    val listState = rememberLazyListState()
+    val reselectTick by vm.tabReselectTick.collectAsState()
+
+    LaunchedEffect(reselectTick) {
+        if (reselectTick > 0) {
+            selectedIds = emptySet()
+            actionEpisode = null
+            notesEpisode = null
+            if (listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0) {
+                listState.animateScrollToItem(0)
+            }
+        }
+    }
 
     // Prune any selected IDs that are no longer in Inbox
     LaunchedEffect(episodes) {
@@ -90,14 +104,14 @@ fun InboxScreen(vm: PodcastViewModel) {
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(34.dp)
+                                .size(40.dp)
                                 .clip(CircleShape)
                                 .background(PodColors.Surface)
                                 .border(1.dp, PodColors.Border, CircleShape)
                                 .clickable { selectedIds = emptySet() },
                             contentAlignment = Alignment.Center,
                         ) {
-                            Icon(Icons.Rounded.Close, contentDescription = "Cancel selection", tint = PodColors.IvorySoft, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Rounded.Close, contentDescription = "Cancel selection", tint = PodColors.IvorySoft, modifier = Modifier.size(20.dp))
                         }
                         Text(
                             text = "${selectedIds.size} selected",
@@ -112,11 +126,11 @@ fun InboxScreen(vm: PodcastViewModel) {
                             .clickable {
                                 selectedIds = if (allSelected) emptySet() else episodes.map { it.id }.toSet()
                             }
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
                     ) {
                         Text(
                             text = if (allSelected) "Deselect all" else "Select all",
-                            style = PodType.cardSub.copy(fontSize = 12.sp, color = PodColors.IvorySoft),
+                            style = PodType.label.copy(fontSize = 13.sp, color = PodColors.IvorySoft),
                         )
                     }
                 }
@@ -137,13 +151,13 @@ fun InboxScreen(vm: PodcastViewModel) {
                                 selectedIds = emptySet()
                                 vm.bulkSaveFromInbox(chosen)
                             }
-                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center,
                     ) {
-                        Icon(Icons.Rounded.BookmarkAdd, contentDescription = "Save selected", tint = PodColors.GoldBright, modifier = Modifier.size(15.dp))
-                        Spacer(Modifier.width(5.dp))
-                        Text("Save", style = PodType.cardTitle.copy(color = PodColors.GoldBright, fontSize = 12.sp))
+                        Icon(Icons.Rounded.BookmarkAdd, contentDescription = "Save selected", tint = PodColors.GoldBright, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Save", style = PodType.cardTitle.copy(color = PodColors.GoldBright, fontSize = 13.sp))
                     }
                     Row(
                         modifier = Modifier
@@ -156,13 +170,13 @@ fun InboxScreen(vm: PodcastViewModel) {
                                 selectedIds = emptySet()
                                 vm.bulkMarkPlayed(chosen)
                             }
-                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center,
                     ) {
-                        Icon(Icons.Rounded.CheckCircleOutline, contentDescription = "Mark listened", tint = PodColors.IvorySoft, modifier = Modifier.size(15.dp))
-                        Spacer(Modifier.width(5.dp))
-                        Text("Listened", style = PodType.cardTitle.copy(color = PodColors.Ivory, fontSize = 12.sp))
+                        Icon(Icons.Rounded.CheckCircleOutline, contentDescription = "Mark listened", tint = PodColors.IvorySoft, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Listened", style = PodType.cardTitle.copy(color = PodColors.Ivory, fontSize = 13.sp))
                     }
                     Row(
                         modifier = Modifier
@@ -175,13 +189,13 @@ fun InboxScreen(vm: PodcastViewModel) {
                                 selectedIds = emptySet()
                                 vm.bulkDismissFromInbox(chosen)
                             }
-                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center,
                     ) {
-                        Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete selected", tint = PodColors.Danger, modifier = Modifier.size(15.dp))
-                        Spacer(Modifier.width(5.dp))
-                        Text("Delete", style = PodType.cardTitle.copy(color = PodColors.Danger, fontSize = 12.sp))
+                        Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete selected", tint = PodColors.Danger, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Delete", style = PodType.cardTitle.copy(color = PodColors.Danger, fontSize = 13.sp))
                     }
                 }
             }
@@ -204,14 +218,14 @@ fun InboxScreen(vm: PodcastViewModel) {
 
                 Box(
                     modifier = Modifier
-                        .size(36.dp)
+                        .size(42.dp)
                         .clip(CircleShape)
                         .background(PodColors.Surface)
                         .border(1.dp, PodColors.Border, CircleShape)
                         .clickable { vm.setSettingsOpen(true) },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.Rounded.Settings, contentDescription = "Settings", tint = PodColors.IvorySoft, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Rounded.Settings, contentDescription = "Settings", tint = PodColors.IvorySoft, modifier = Modifier.size(21.dp))
                 }
             }
         }
@@ -263,6 +277,7 @@ fun InboxScreen(vm: PodcastViewModel) {
                 }
             } else {
                 LazyColumn(
+                    state = listState,
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(bottom = 16.dp),
                 ) {

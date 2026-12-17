@@ -70,6 +70,7 @@ data class PodcastShow(
     val skipOutroSec: Int = 0,
     val autoQueueMode: AutoQueueMode = AutoQueueMode.INBOX_ONLY,
     val notifyNew: Boolean = false,
+    val isMuted: Boolean = false,
     val authUsername: String = "",
     val authPassword: String = "",
     val unplayedCount: Int = 0,
@@ -177,6 +178,7 @@ enum class ThemeMode(val id: String, val label: String) {
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val artworkPreference: ArtworkPreference = ArtworkPreference.EPISODE,
+    val matchCoverBackground: Boolean = false,
     val subsSortOrder: SubsSortOrder = SubsSortOrder.LAST_ADDED,
     val savedSortOrder: SavedSortOrder = SavedSortOrder.LAST_SAVED,
     val defaultSpeed: Float = 1.0f,

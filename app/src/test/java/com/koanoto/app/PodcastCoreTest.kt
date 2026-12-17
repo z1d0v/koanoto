@@ -255,4 +255,72 @@ class PodcastCoreTest {
         assertFalse(com.koanoto.app.data.LocalAudioImporter.isAudioFilename("subs.opml"))
         assertEquals("Today", com.koanoto.app.model.formatRelativeDate(System.currentTimeMillis()))
     }
+
+    @Test
+    fun itunesResultsDeduplicateIdenticalFeedUrls() {
+        val json = """
+            {
+              "resultCount": 3,
+              "results": [
+                {"collectionName": "Suzuki Talk", "artistName": "Rider A", "feedUrl": "https://example.com/suzuki.xml"},
+                {"collectionName": "Suzuki Talk (Mirror)", "artistName": "Rider A", "feedUrl": "http://www.example.com/suzuki.xml/"},
+                {"collectionName": "Kawasaki Pod", "artistName": "Rider B", "feedUrl": "https://example.com/kawasaki.xml"}
+              ]
+            }
+        """.trimIndent()
+        val parsed = com.koanoto.app.data.DirectoryClient().parseItunesResults(json)
+        assertEquals(2, parsed.size)
+        assertEquals("Suzuki Talk", parsed[0].title)
+        assertEquals("Kawasaki Pod", parsed[1].title)
+    }
+
+    @Test
+    fun fuzzySearchHandlesTyposAndRelaxedQueries() {
+        assertEquals(1, com.koanoto.app.model.FuzzySearch.editDistance("kawaski", "kawasaki"))
+        assertEquals(1, com.koanoto.app.model.FuzzySearch.editDistance("acqired", "acquired"))
+        assertTrue(com.koanoto.app.model.FuzzySearch.matchesEpisode("silnce", "048: The Architecture of Silence", ""))
+        assertTrue(com.koanoto.app.model.FuzzySearch.matchesEpisode("darnet diaries", "Darknet Diaries", "Cybersecurity stories"))
+        assertFalse(com.koanoto.app.model.FuzzySearch.matchesEpisode("gardening", "Darknet Diaries", "Cybersecurity stories"))
+
+        val relaxed = com.koanoto.app.model.FuzzySearch.generateRelaxedQueries("kawaski")
+        assertTrue(relaxed.contains("kawa"))
+
+        val client = com.koanoto.app.data.DirectoryClient()
+        val fyydJson = """{"data":[{"title":"Kawasaki Garage","author":"Moto","xmlURL":"https://example.com/kw.xml","imgURL":"https://example.com/kw.jpg","episode_count":42}]}"""
+        val fyyd = client.parseFyydResults(fyydJson)
+        assertEquals(1, fyyd.size)
+        assertEquals("Kawasaki Garage", fyyd[0].title)
+
+        val ranked = client.mergeAndRankResults(
+            originalQuery = "kawaski",
+            spellSuggestion = "kawasaki",
+            primary = emptyList(),
+            extras = listOf(
+                com.koanoto.app.model.DirectoryPodcast("Unrelated Cooking", "Chef", "https://example.com/cook.xml", ""),
+                fyyd[0],
+            ),
+        )
+        assertEquals(1, ranked.size)
+        assertEquals("Kawasaki Garage", ranked[0].title)
+    }
+
+    @Test
+    fun coverMatchedBackgroundMeetsContrastAndSkipsGrey() {
+        assertEquals(null, com.koanoto.app.theme.CoverSpotlight.computeCoverBackground(0.5, 0.5, 0.5))
+        val samples = listOf(
+            Triple(0.95, 0.85, 0.15), // vivid yellow
+            Triple(0.10, 0.25, 0.80), // deep blue
+            Triple(0.85, 0.20, 0.15), // crimson
+            Triple(0.05, 0.65, 0.55), // teal
+        )
+        for ((r, g, b) in samples) {
+            val pair = com.koanoto.app.theme.CoverSpotlight.computeCoverBackground(r, g, b)!!
+            assertTrue(
+                com.koanoto.app.theme.CoverSpotlight.contrastRatio(com.koanoto.app.theme.DarkPodPalette.ivory, pair.dark) >= 7.0,
+            )
+            assertTrue(
+                com.koanoto.app.theme.CoverSpotlight.contrastRatio(com.koanoto.app.theme.LightPodPalette.ivory, pair.light) >= 7.0,
+            )
+        }
+    }
 }

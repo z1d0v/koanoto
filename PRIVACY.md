@@ -26,7 +26,7 @@ You can export your data anytime via **Settings → Export OPML** or **Settings 
 When you use Koanoto, your device communicates directly with third-party servers you choose:
 
 - **Podcast RSS/Atom feeds & audio hosts:** When you follow a podcast, refresh feeds, stream, or download episodes, your phone connects directly to the podcast publisher's server (and its hosting/CDN provider). Those third-party servers receive standard HTTP request information such as your IP address and User-Agent (`Koanoto/1.0`), governed by each publisher's own privacy policy.
-- **Podcast search (Apple iTunes Search API):** When you use the **Discover** tab to search for podcasts or load curated starters, your phone sends the search query directly to Apple's public iTunes Search API (`itunes.apple.com`).
+- **Podcast search (Apple iTunes & fyyd):** When you actively type a search in the **Discover** tab, your phone sends your search query directly to Apple's public iTunes Search API (`itunes.apple.com`) — and, only if exact results are sparse, to the public fyyd directory (`api.fyyd.de`) for typo recovery. Nothing is sent on startup or when browsing Discover without searching.
 
 Koanoto never routes these requests through any developer-controlled proxy or server.
 

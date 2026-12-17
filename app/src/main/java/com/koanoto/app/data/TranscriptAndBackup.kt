@@ -98,6 +98,7 @@ object BackupCodec {
                 JSONObject().apply {
                     put("themeMode", s.themeMode.id)
                     put("artworkPreference", s.artworkPreference.id)
+                    put("matchCoverBackground", s.matchCoverBackground)
                     put("subsSortOrder", s.subsSortOrder.id)
                     put("savedSortOrder", s.savedSortOrder.id)
                     put("defaultSpeed", s.defaultSpeed.toDouble())
@@ -125,6 +126,7 @@ object BackupCodec {
                                 put("skipIntroSec", show.skipIntroSec)
                                 put("skipOutroSec", show.skipOutroSec)
                                 put("autoQueueMode", show.autoQueueMode.code)
+                                put("isMuted", show.isMuted)
                                 put(
                                     "progress",
                                     JSONArray().apply {
@@ -172,6 +174,7 @@ object BackupCodec {
         val skipIntroSec: Int,
         val skipOutroSec: Int,
         val autoQueueMode: Int,
+        val isMuted: Boolean = false,
         val progress: List<BackupProgress>,
     )
 
@@ -226,6 +229,7 @@ object BackupCodec {
                         skipIntroSec = o.optInt("skipIntroSec", 0),
                         skipOutroSec = o.optInt("skipOutroSec", 0),
                         autoQueueMode = o.optInt("autoQueueMode", 0),
+                        isMuted = o.optBoolean("isMuted", false),
                         progress = progs,
                     )
                 )

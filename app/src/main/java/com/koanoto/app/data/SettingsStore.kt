@@ -19,6 +19,7 @@ class SettingsStore(context: Context) {
     private fun load(): AppSettings = AppSettings(
         themeMode = ThemeMode.fromId(prefs.getString("theme_mode", ThemeMode.SYSTEM.id)),
         artworkPreference = ArtworkPreference.fromId(prefs.getString("artwork_preference", ArtworkPreference.EPISODE.id)),
+        matchCoverBackground = prefs.getBoolean("match_cover_background", false),
         subsSortOrder = SubsSortOrder.fromId(prefs.getString("subs_sort_order", SubsSortOrder.LAST_ADDED.id)),
         savedSortOrder = SavedSortOrder.fromId(prefs.getString("saved_sort_order", SavedSortOrder.LAST_SAVED.id)),
         defaultSpeed = prefs.getFloat("default_speed", 1.0f).coerceIn(0.5f, 3.0f),
@@ -39,6 +40,7 @@ class SettingsStore(context: Context) {
         prefs.edit()
             .putString("theme_mode", next.themeMode.id)
             .putString("artwork_preference", next.artworkPreference.id)
+            .putBoolean("match_cover_background", next.matchCoverBackground)
             .putString("subs_sort_order", next.subsSortOrder.id)
             .putString("saved_sort_order", next.savedSortOrder.id)
             .putFloat("default_speed", next.defaultSpeed)

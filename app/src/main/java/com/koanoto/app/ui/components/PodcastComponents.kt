@@ -236,7 +236,7 @@ fun DownloadActionButton(
     val haptic = LocalHapticFeedback.current
     Box(
         modifier = modifier
-            .size(36.dp)
+            .size(44.dp)
             .clip(CircleShape)
             .clickable(enabled = downloadFraction == null) {
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -250,8 +250,8 @@ fun DownloadActionButton(
                     progress = { downloadFraction.coerceIn(0.05f, 1f) },
                     color = PodColors.GoldBright,
                     trackColor = PodColors.Track,
-                    strokeWidth = 2.dp,
-                    modifier = Modifier.size(18.dp),
+                    strokeWidth = 2.2.dp,
+                    modifier = Modifier.size(21.dp),
                 )
             }
             isDownloaded -> {
@@ -259,7 +259,7 @@ fun DownloadActionButton(
                     imageVector = Icons.Rounded.DownloadDone,
                     contentDescription = "Downloaded",
                     tint = PodColors.Green,
-                    modifier = Modifier.size(19.dp),
+                    modifier = Modifier.size(23.dp),
                 )
             }
             else -> {
@@ -267,7 +267,7 @@ fun DownloadActionButton(
                     imageVector = Icons.Rounded.Download,
                     contentDescription = "Download",
                     tint = PodColors.Muted,
-                    modifier = Modifier.size(19.dp),
+                    modifier = Modifier.size(23.dp),
                 )
             }
         }
@@ -291,7 +291,6 @@ fun FloatingMiniPlayer(
 ) {
     val ep = playback.episode ?: return
     val haptic = LocalHapticFeedback.current
-    val cardShape = RoundedCornerShape(20.dp)
     val artShape = RoundedCornerShape(10.dp)
     val hasProgress = playback.durationSec > 1.0
     val progressFrac = if (hasProgress) {
@@ -301,62 +300,65 @@ fun FloatingMiniPlayer(
         "-${formatClock((playback.durationSec - playback.positionSec).coerceAtLeast(0.0))}"
     } else ""
 
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 6.dp)
-            .clip(cardShape)
-            .background(PodColors.SurfaceElev)
-            .pointerInput(ep.id) {
-                val slopPx = 10.dp.toPx()
-                awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false)
-                    var pulling = false
-                    var totalDx = 0f
-                    var totalDy = 0f
-                    val tracker = VelocityTracker()
-                    tracker.addPosition(down.uptimeMillis, down.position)
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                        if (!change.pressed) {
-                            if (pulling) {
-                                onPullUpEnd(tracker.calculateVelocity().y)
+            .background(PodColors.Surface),
+    ) {
+        HorizontalDivider(color = PodColors.Border, thickness = 0.75.dp)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .pointerInput(ep.id) {
+                    val slopPx = 10.dp.toPx()
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        var pulling = false
+                        var totalDx = 0f
+                        var totalDy = 0f
+                        val tracker = VelocityTracker()
+                        tracker.addPosition(down.uptimeMillis, down.position)
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!change.pressed) {
+                                if (pulling) {
+                                    onPullUpEnd(tracker.calculateVelocity().y)
+                                }
+                                break
                             }
-                            break
-                        }
-                        val delta = change.positionChange()
-                        totalDx += delta.x
-                        totalDy += delta.y
-                        tracker.addPosition(change.uptimeMillis, change.position)
-                        if (!pulling) {
-                            if (abs(totalDy) >= slopPx && abs(totalDy) >= abs(totalDx) && totalDy < 0f) {
-                                pulling = true
-                                onPullUpStart()
-                                onPullUpDelta(totalDy)
+                            val delta = change.positionChange()
+                            totalDx += delta.x
+                            totalDy += delta.y
+                            tracker.addPosition(change.uptimeMillis, change.position)
+                            if (!pulling) {
+                                if (abs(totalDy) >= slopPx && abs(totalDy) >= abs(totalDx) && totalDy < 0f) {
+                                    pulling = true
+                                    onPullUpStart()
+                                    onPullUpDelta(totalDy)
+                                    change.consume()
+                                }
+                            } else {
+                                onPullUpDelta(delta.y)
                                 change.consume()
                             }
-                        } else {
-                            onPullUpDelta(delta.y)
-                            change.consume()
                         }
                     }
                 }
-            }
-            .clickable { onExpand() }
-            .padding(start = 10.dp, top = 10.dp, bottom = 10.dp, end = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        // Concentric 54dp artwork
-        val miniArt = ep.artworkFor(artworkPreference)
-        Box(
-            modifier = Modifier
-                .size(54.dp)
-                .clip(artShape)
-                .background(PodColors.Black),
-            contentAlignment = Alignment.Center,
+                .clickable { onExpand() }
+                .padding(start = 16.dp, top = 10.dp, bottom = 10.dp, end = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            // 52dp square artwork
+            val miniArt = ep.artworkFor(artworkPreference)
+            Box(
+                modifier = Modifier
+                    .size(52.dp)
+                    .clip(artShape)
+                    .background(PodColors.Black),
+                contentAlignment = Alignment.Center,
+            ) {
             if (miniArt.isNotBlank()) {
                 AsyncImage(
                     model = miniArt,
@@ -424,7 +426,7 @@ fun FloatingMiniPlayer(
         // Clean frameless champagne-gold Play/Pause glyph (Media Hub / Capstan style)
         Box(
             modifier = Modifier
-                .size(44.dp)
+                .size(48.dp)
                 .clip(CircleShape)
                 .clickable {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -437,9 +439,10 @@ fun FloatingMiniPlayer(
                 contentDescription = if (playback.playing) "Pause" else "Play",
                 tint = PodColors.Gold,
                 modifier = Modifier
-                    .size(26.dp)
-                    .offset(x = if (playback.playing) 0.dp else 1.dp),
+                    .size(30.dp)
+                    .offset(x = if (playback.playing) 0.dp else 1.5.dp),
             )
+        }
         }
     }
 }
@@ -488,7 +491,7 @@ fun BottomDockBar(
                         imageVector = icon,
                         contentDescription = tab.label,
                         tint = if (selected) PodColors.Gold else PodColors.Muted,
-                        modifier = Modifier.size(25.dp),
+                        modifier = Modifier.size(28.dp),
                     )
                     Box(
                         modifier = Modifier
@@ -895,13 +898,13 @@ fun EpisodeRow(
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onQuickQueue()
                         },
-                        modifier = Modifier.size(36.dp),
+                        modifier = Modifier.size(44.dp),
                     ) {
                         Icon(
                             imageVector = if (isQueued) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
                             contentDescription = if (isQueued) "Saved" else "Save episode",
                             tint = if (isQueued) PodColors.GoldBright else PodColors.Gold,
-                            modifier = Modifier.size(21.dp),
+                            modifier = Modifier.size(24.dp),
                         )
                     }
                     if (showDownloadButton) {
@@ -913,13 +916,13 @@ fun EpisodeRow(
                     }
                     IconButton(
                         onClick = onMore,
-                        modifier = Modifier.size(30.dp),
+                        modifier = Modifier.size(38.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.MoreVert,
                             contentDescription = "Episode actions",
                             tint = PodColors.Muted,
-                            modifier = Modifier.size(18.dp),
+                            modifier = Modifier.size(22.dp),
                         )
                     }
                 }
@@ -1164,12 +1167,12 @@ fun EpisodeNotesSheet(
                         .clip(RoundedCornerShape(999.dp))
                         .background(PodColors.Gold)
                         .clickable { onDismiss(); onPlay() }
-                        .padding(horizontal = 18.dp, vertical = 9.dp),
+                        .padding(horizontal = 20.dp, vertical = 11.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = PodColors.OnGold, modifier = Modifier.size(18.dp))
-                    Text("Play", style = PodType.cardTitle.copy(color = PodColors.OnGold, fontSize = 13.sp))
+                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = PodColors.OnGold, modifier = Modifier.size(20.dp))
+                    Text("Play", style = PodType.cardTitle.copy(color = PodColors.OnGold, fontSize = 14.sp))
                 }
                 if (onToggleQueue != null) {
                     Row(
@@ -1178,26 +1181,26 @@ fun EpisodeNotesSheet(
                             .background(PodColors.GoldWash)
                             .border(1.dp, PodColors.BorderGold, RoundedCornerShape(999.dp))
                             .clickable { onToggleQueue() }
-                            .padding(horizontal = 14.dp, vertical = 9.dp),
+                            .padding(horizontal = 16.dp, vertical = 11.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Icon(
                             imageVector = if (isQueued) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
                             contentDescription = null,
                             tint = PodColors.GoldBright,
-                            modifier = Modifier.size(16.dp),
+                            modifier = Modifier.size(19.dp),
                         )
                         Text(
                             text = if (isQueued) "Saved" else "Save",
-                            style = PodType.cardTitle.copy(color = PodColors.GoldBright, fontSize = 13.sp),
+                            style = PodType.cardTitle.copy(color = PodColors.GoldBright, fontSize = 14.sp),
                         )
                     }
                 }
                 if (onToggleDownload != null) {
                     Box(
                         modifier = Modifier
-                            .size(36.dp)
+                            .size(44.dp)
                             .clip(CircleShape)
                             .background(PodColors.SurfaceElev)
                             .border(1.dp, PodColors.Border, CircleShape)
@@ -1208,13 +1211,13 @@ fun EpisodeNotesSheet(
                             imageVector = if (episode.isDownloaded) Icons.Rounded.DownloadDone else Icons.Rounded.ArrowDownward,
                             contentDescription = if (episode.isDownloaded) "Remove download" else "Download",
                             tint = if (episode.isDownloaded) PodColors.Green else PodColors.IvorySoft,
-                            modifier = Modifier.size(18.dp),
+                            modifier = Modifier.size(21.dp),
                         )
                     }
                 }
                 Box(
                     modifier = Modifier
-                        .size(36.dp)
+                        .size(44.dp)
                         .clip(CircleShape)
                         .background(PodColors.SurfaceElev)
                         .border(1.dp, PodColors.Border, CircleShape)
@@ -1225,7 +1228,7 @@ fun EpisodeNotesSheet(
                         imageVector = Icons.Rounded.Share,
                         contentDescription = "Share episode",
                         tint = PodColors.IvorySoft,
-                        modifier = Modifier.size(17.dp),
+                        modifier = Modifier.size(20.dp),
                     )
                 }
             }

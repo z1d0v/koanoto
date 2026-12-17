@@ -101,7 +101,7 @@ class PodcastRepository(
         db.updateShowById(showId, parsed.show, markSubscribed = true)
         db.updateShowHttpCache(showId, ok.etag, ok.lastModified, ok.finalUrl)
         val inserted = db.upsertEpisodes(showId, parsed.episodes.sortedByDescending { it.publishedAt }, isFirstImport = false)
-        if (inserted.isNotEmpty() && show.autoQueueMode != AutoQueueMode.INBOX_ONLY) {
+        if (!show.isMuted && inserted.isNotEmpty() && show.autoQueueMode != AutoQueueMode.INBOX_ONLY) {
             val toFront = show.autoQueueMode == AutoQueueMode.ADD_TO_FRONT
             inserted.reversed().forEach { epId -> db.addToQueue(epId, toFront = toFront) }
         }
@@ -115,9 +115,11 @@ class PodcastRepository(
         for (show in shows) {
             runCatching {
                 val newEps = refreshShow(show.id)
-                totalNew += newEps.size
-                if (newEps.isNotEmpty() && show.notifyNew) {
-                    notified.add(show to newEps)
+                if (!show.isMuted) {
+                    totalNew += newEps.size
+                    if (newEps.isNotEmpty() && show.notifyNew) {
+                        notified.add(show to newEps)
+                    }
                 }
             }.onFailure { AppLog.w("Refresh", "Failed ${show.title}: ${it.message}") }
         }
@@ -216,6 +218,7 @@ class PodcastRepository(
                 cur.copy(
                     themeMode = ThemeMode.fromId(s.optString("themeMode", cur.themeMode.id)),
                     artworkPreference = ArtworkPreference.fromId(s.optString("artworkPreference", cur.artworkPreference.id)),
+                    matchCoverBackground = s.optBoolean("matchCoverBackground", cur.matchCoverBackground),
                     subsSortOrder = SubsSortOrder.fromId(s.optString("subsSortOrder", cur.subsSortOrder.id)),
                     savedSortOrder = SavedSortOrder.fromId(s.optString("savedSortOrder", cur.savedSortOrder.id)),
                     defaultSpeed = s.optDouble("defaultSpeed", cur.defaultSpeed.toDouble()).toFloat().coerceIn(0.5f, 3.0f),
@@ -240,6 +243,7 @@ class PodcastRepository(
                     skipOutroSec = entry.skipOutroSec,
                     autoQueueMode = AutoQueueMode.fromCode(entry.autoQueueMode),
                 )
+                if (entry.isMuted) db.setShowMuted(show.id, true)
                 entry.progress.forEach { p ->
                     val ep = db.getEpisodeByShowAndGuid(show.id, p.guid)
                     if (ep != null) {

@@ -14,14 +14,15 @@ import com.koanoto.app.PodcastApplication
 import com.koanoto.app.data.AppLog
 import com.koanoto.app.data.DirectoryClient
 import com.koanoto.app.data.LocalAudioImporter
+import com.koanoto.app.data.LocalSpellChecker
 import com.koanoto.app.data.ParsedFeed
 import com.koanoto.app.model.*
 import com.koanoto.app.playback.FeedSyncJobService
 import com.koanoto.app.playback.PlaybackState
 import com.koanoto.app.playback.PodcastMediaService
 import com.koanoto.app.playback.SleepTimerMode
+import com.koanoto.app.theme.CoverBackgroundPair
 import com.koanoto.app.theme.CoverSpotlight
-import com.koanoto.app.theme.DefaultAccentGold
 import com.koanoto.app.widget.KoanotoWidgetProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -60,6 +61,9 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
     private val _activeTab = MutableStateFlow(AppTab.INBOX)
     val activeTab: StateFlow<AppTab> = _activeTab.asStateFlow()
 
+    private val _tabReselectTick = MutableStateFlow(0)
+    val tabReselectTick: StateFlow<Int> = _tabReselectTick.asStateFlow()
+
     private val _inboxEpisodes = MutableStateFlow<List<Episode>>(emptyList())
     val inboxEpisodes: StateFlow<List<Episode>> = _inboxEpisodes.asStateFlow()
 
@@ -93,8 +97,7 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
 
-    private val _curatedPodcasts = MutableStateFlow<List<DirectoryPodcast>>(DirectoryClient.FALLBACK_STARTERS)
-    private val _searchResults = MutableStateFlow<List<DirectoryPodcast>>(DirectoryClient.FALLBACK_STARTERS)
+    private val _searchResults = MutableStateFlow<List<DirectoryPodcast>>(emptyList())
     val searchResults: StateFlow<List<DirectoryPodcast>> = _searchResults.asStateFlow()
 
     private val _searching = MutableStateFlow(false)
@@ -115,8 +118,8 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
     private val _settingsOpen = MutableStateFlow(false)
     val settingsOpen: StateFlow<Boolean> = _settingsOpen.asStateFlow()
 
-    private val _haloColor = MutableStateFlow(DefaultAccentGold)
-    val haloColor: StateFlow<Color> = _haloColor.asStateFlow()
+    private val _coverBackground = MutableStateFlow<CoverBackgroundPair?>(null)
+    val coverBackground: StateFlow<CoverBackgroundPair?> = _coverBackground.asStateFlow()
 
     private val _downloadedBytes = MutableStateFlow(0L)
     val downloadedBytes: StateFlow<Long> = _downloadedBytes.asStateFlow()
@@ -129,6 +132,7 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
 
     private var toastJob: Job? = null
     private var previewJob: Job? = null
+    private var searchJob: Job? = null
     private var lastArtUrl: String = ""
     private var cachedArtBitmap: Bitmap? = null
 
@@ -140,7 +144,6 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
             reloadAll()
             restoreLastEpisodeOnColdStart()
         }
-        loadCuratedDiscover()
         healMissingArtworkOnStartup()
         startTicker()
     }
@@ -174,16 +177,6 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
             if (ep.isDownloaded) return@launch
             runCatching { repo.downloadEpisode(ep) }
                 .onSuccess { reloadAll() }
-        }
-    }
-
-    private fun loadCuratedDiscover() {
-        viewModelScope.launch {
-            val fresh = repo.directory.fetchCuratedPodcasts()
-            _curatedPodcasts.value = fresh
-            if (_searchQuery.value.isBlank()) {
-                _searchResults.value = fresh
-            }
         }
     }
 
@@ -284,6 +277,30 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun selectTab(tab: AppTab) {
+        if (_activeTab.value == tab) {
+            when (tab) {
+                AppTab.SUBS -> {
+                    if (_selectedShow.value != null) {
+                        _selectedShow.value = null
+                    } else {
+                        _tabReselectTick.value++
+                    }
+                }
+                AppTab.DISCOVER -> {
+                    if (_discoverPreview.value != null) {
+                        closeDiscoverPreview()
+                    } else if (_searchQuery.value.isNotBlank()) {
+                        updateSearchQuery("")
+                    } else {
+                        _tabReselectTick.value++
+                    }
+                }
+                AppTab.INBOX, AppTab.QUEUE -> {
+                    _tabReselectTick.value++
+                }
+            }
+            return
+        }
         _activeTab.value = tab
         if (tab != AppTab.SUBS) {
             _selectedShow.value = null
@@ -380,27 +397,50 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
 
     fun updateSearchQuery(query: String) {
         _searchQuery.value = query
-        if (query.isBlank()) {
-            _searchResults.value = _curatedPodcasts.value
+        searchJob?.cancel()
+        val trimmed = query.trim()
+        if (trimmed.length < 2) {
+            _searching.value = false
+            _searchResults.value = emptyList()
+            return
+        }
+        searchJob = viewModelScope.launch {
+            delay(350)
+            executeSearch(trimmed, showErrorToast = false)
         }
     }
 
     fun performSearch() {
+        searchJob?.cancel()
         val q = _searchQuery.value.trim()
         if (q.isBlank()) {
-            _searchResults.value = _curatedPodcasts.value
+            _searching.value = false
+            _searchResults.value = emptyList()
             return
         }
-        viewModelScope.launch {
-            _searching.value = true
-            runCatching { repo.directory.searchItunes(q) }
-                .onSuccess { results ->
+        searchJob = viewModelScope.launch {
+            executeSearch(q, showErrorToast = true)
+        }
+    }
+
+    private suspend fun executeSearch(query: String, showErrorToast: Boolean) {
+        _searching.value = true
+        runCatching {
+            val suggestion = LocalSpellChecker.suggestCorrection(app, query)
+            repo.directory.searchItunes(query, spellSuggestion = suggestion)
+        }
+            .onSuccess { results ->
+                if (_searchQuery.value.trim() == query) {
                     _searchResults.value = results
-                    if (results.isEmpty()) showToast("No shows found")
                 }
-                .onFailure { err ->
+            }
+            .onFailure { err ->
+                if (err is kotlinx.coroutines.CancellationException) throw err
+                if (showErrorToast) {
                     showToast("Search failed: ${err.message ?: "offline"}")
                 }
+            }
+        if (_searchQuery.value.trim() == query) {
             _searching.value = false
         }
     }
@@ -539,6 +579,18 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
             player.setSpeed(speedOverride ?: g.defaultSpeed)
         }
         showToast("Show settings saved")
+    }
+
+    fun toggleShowMuted(show: PodcastShow) {
+        val nextMuted = !show.isMuted
+        viewModelScope.launch(Dispatchers.IO) {
+            db.setShowMuted(show.id, nextMuted)
+            reloadAll()
+        }
+        showToast(
+            if (nextMuted) "Muted ${show.title} · hidden from Inbox"
+            else "Unmuted ${show.title}"
+        )
     }
 
     // ---- Inbox & Queue Triage (with Undo) ----
@@ -716,7 +768,6 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
                 if (fresh.state == EpisodeState.NEW || fresh.state == EpisodeState.ARCHIVED) {
                     db.updateEpisodeState(fresh.id, EpisodeState.IN_PROGRESS)
                 }
-                db.addToQueue(fresh.id, toFront = true)
             }
 
             player.playEpisode(
@@ -922,6 +973,18 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
                 loadArtworkAndHalo(ep.artworkFor(next.artworkPreference))
             }
         }
+        if (next.defaultSpeed != prev.defaultSpeed) {
+            val activeEp = playback.value.episode
+            if (activeEp != null) {
+                viewModelScope.launch {
+                    val show = withContext(Dispatchers.IO) { db.getShowById(activeEp.showId) }
+                    if (show?.speedOverride == null) {
+                        player.setSpeed(next.defaultSpeed)
+                        syncMediaService(player.state.value)
+                    }
+                }
+            }
+        }
         if (next.volumeLeveling != prev.volumeLeveling) {
             player.setVolumeLeveling(next.volumeLeveling)
         }
@@ -980,7 +1043,7 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
         if (url.isBlank()) {
             lastArtUrl = ""
             cachedArtBitmap = null
-            _haloColor.value = DefaultAccentGold
+            _coverBackground.value = null
             return
         }
         if (url == lastArtUrl && cachedArtBitmap != null) return
@@ -994,7 +1057,7 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
             val res = app.imageLoader.execute(req)
             val bmp = (res as? SuccessResult)?.drawable?.let { (it as? BitmapDrawable)?.bitmap }
             cachedArtBitmap = bmp
-            _haloColor.value = CoverSpotlight.extractHaloColor(bmp, DefaultAccentGold)
+            _coverBackground.value = CoverSpotlight.extractCoverBackground(bmp)
             syncMediaService(player.state.value)
         }
     }

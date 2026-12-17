@@ -137,6 +137,13 @@ fun SettingsSheet(
                 }
             }
 
+            SettingSwitchRow(
+                title = "Match background to cover",
+                subtitle = "Uses a flat cover-matched color in Now Playing",
+                checked = settings.matchCoverBackground,
+                onChange = { v -> vm.updateSettings { it.copy(matchCoverBackground = v) } },
+            )
+
             HorizontalDivider(color = PodColors.Border, thickness = 0.75.dp)
 
             Text("Playback", style = PodType.kicker)
@@ -204,29 +211,28 @@ fun SettingsSheet(
                     Text("Downloaded episodes", style = PodType.cardTitle)
                     Text("${downloadedEpisodes.size} files · ${formatBytes(downloadedBytes)}", style = PodType.monoGold)
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (downloadedEpisodes.isNotEmpty()) {
-                        Box(
+                        Text(
+                            text = "Manage",
+                            style = PodType.label.copy(color = PodColors.GoldBright, fontSize = 14.sp),
                             modifier = Modifier
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(PodColors.GoldWash)
-                                .border(1.dp, PodColors.BorderGold, RoundedCornerShape(999.dp))
+                                .clip(RoundedCornerShape(8.dp))
                                 .clickable { storageOpen = true }
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
-                        ) {
-                            Text("Manage", style = PodType.label.copy(color = PodColors.GoldBright, fontSize = 12.sp))
-                        }
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                        )
                     }
-                    Box(
+                    Text(
+                        text = "Clear all",
+                        style = PodType.label.copy(
+                            color = if (downloadedEpisodes.isNotEmpty()) PodColors.Danger else PodColors.MutedDim,
+                            fontSize = 14.sp,
+                        ),
                         modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(PodColors.DangerWash)
-                            .border(1.dp, PodColors.Danger.copy(alpha = 0.5f), RoundedCornerShape(999.dp))
+                            .clip(RoundedCornerShape(8.dp))
                             .clickable(enabled = downloadedEpisodes.isNotEmpty()) { vm.clearAllDownloads() }
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                    ) {
-                        Text("Clear all", style = PodType.label.copy(color = PodColors.Danger, fontSize = 12.sp))
-                    }
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                    )
                 }
             }
 
@@ -266,12 +272,8 @@ fun SettingsSheet(
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("About", style = PodType.kicker)
                 Text(
-                    "Koanoto · v${BuildConfig.VERSION_NAME}\nLocal-first Android podcast player · MIT License\nZero accounts, zero cloud sync, zero tracking.",
+                    "Koanoto · v${BuildConfig.VERSION_NAME}\nLocal-first Android podcast player\nZero accounts, zero cloud sync, zero tracking.\nDeveloped by z1d0v.",
                     style = PodType.cardSub,
-                )
-                Text(
-                    text = "Developed by z1d0v.",
-                    style = PodType.cardSub.copy(fontSize = 13.sp, color = PodColors.Muted),
                 )
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     SettingsActionButton("Licenses", Modifier.weight(1f)) { licensesOpen = true }
@@ -331,12 +333,11 @@ fun SettingsSheet(
                                 }
                                 Text(
                                     text = "Delete",
-                                    style = PodType.label.copy(color = PodColors.Danger, fontSize = 12.sp),
+                                    style = PodType.label.copy(color = PodColors.Danger, fontSize = 14.sp),
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(999.dp))
-                                        .background(PodColors.DangerWash)
+                                        .clip(RoundedCornerShape(8.dp))
                                         .clickable { vm.toggleDownload(ep) }
-                                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                                        .padding(horizontal = 10.dp, vertical = 8.dp),
                                 )
                             }
                         }
@@ -390,21 +391,16 @@ private fun LicenseEntry(name: String, details: String) {
 @Composable
 private fun SettingPillRow(label: String, value: String, onClick: () -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .clickable { onClick() }
+            .padding(vertical = 8.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, style = PodType.cardTitle)
-        Box(
-            modifier = Modifier
-                .clip(RoundedCornerShape(999.dp))
-                .background(PodColors.GoldWash)
-                .border(1.dp, PodColors.BorderGold, RoundedCornerShape(999.dp))
-                .clickable { onClick() }
-                .padding(horizontal = 13.dp, vertical = 6.dp),
-        ) {
-            Text(value, style = PodType.monoGold.copy(fontSize = 12.sp))
-        }
+        Text(value, style = PodType.monoGold.copy(fontSize = 15.sp))
     }
 }
 
@@ -441,13 +437,13 @@ private fun SettingSwitchRow(
 private fun SettingsActionButton(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(12.dp))
             .background(PodColors.SurfaceElev)
-            .border(1.dp, PodColors.BorderGold, RoundedCornerShape(14.dp))
+            .border(0.75.dp, PodColors.Border, RoundedCornerShape(12.dp))
             .clickable { onClick() }
-            .padding(vertical = 12.dp),
+            .padding(vertical = 14.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, style = PodType.label.copy(color = PodColors.GoldBright, fontSize = 13.sp))
+        Text(label, style = PodType.label.copy(color = PodColors.Ivory, fontSize = 14.sp))
     }
 }

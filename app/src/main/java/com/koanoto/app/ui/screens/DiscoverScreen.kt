@@ -6,12 +6,15 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -28,6 +31,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
@@ -54,14 +59,30 @@ fun DiscoverScreen(
     val results by vm.searchResults.collectAsState()
     val searching by vm.searching.collectAsState()
     val shows by vm.shows.collectAsState()
+    val queue by vm.queue.collectAsState()
     val settings by vm.settings.collectAsState()
     val queuedGuids by vm.queuedGuids.collectAsState()
     val subscribingUrls by vm.subscribingUrls.collectAsState()
     val preview by vm.discoverPreview.collectAsState()
+    var unfollowTarget by remember { mutableStateOf<PodcastShow?>(null) }
     val keyboard = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+    val density = LocalDensity.current
+    val isImeVisible = WindowInsets.ime.getBottom(density) > 0
+    var hadImeVisible by remember { mutableStateOf(false) }
 
-    fun isDirectoryItemSubscribed(item: DirectoryPodcast, parsedShow: PodcastShow? = null): Boolean {
-        return shows.any { sub ->
+    // Clear search field focus & blinking cursor whenever the soft keyboard closes
+    LaunchedEffect(isImeVisible) {
+        if (isImeVisible) {
+            hadImeVisible = true
+        } else if (hadImeVisible) {
+            hadImeVisible = false
+            focusManager.clearFocus(force = true)
+        }
+    }
+
+    fun findSubscribedShow(item: DirectoryPodcast, parsedShow: PodcastShow? = null): PodcastShow? {
+        return shows.firstOrNull { sub ->
             FeedIdentity.sameShow(sub.feedUrl, sub.title, sub.author, item.feedUrl, item.title, item.author) ||
                 (parsedShow != null && FeedIdentity.sameShow(
                     sub.feedUrl,
@@ -75,23 +96,24 @@ fun DiscoverScreen(
     }
     var rssDialogOpen by remember { mutableStateOf(false) }
 
-    // Full-screen Discover Show Detail (mirrors Subs -> Show Detail, with swipe-right to Queue)
+    // Full-screen Discover Show Detail (mirrors Subs -> Show Detail, with swipe-left to Save)
     val activePreview = preview
     if (activePreview != null) {
+        val subMatch = findSubscribedShow(activePreview.item, activePreview.parsed?.show)
         BackHandler { vm.closeDiscoverPreview() }
         DiscoverShowDetailScreen(
             state = activePreview,
-            isSubscribed = isDirectoryItemSubscribed(activePreview.item, activePreview.parsed?.show),
+            isSubscribed = subMatch != null,
             isWorking = activePreview.item.feedUrl.trim() in subscribingUrls,
             queuedGuids = queuedGuids,
             artworkPreference = settings.artworkPreference,
             onBack = { vm.closeDiscoverPreview() },
             onFollow = { vm.subscribe(activePreview.item.feedUrl, activePreview.item.artworkUrl) },
+            onUnfollow = { if (subMatch != null) unfollowTarget = subMatch },
             onQueueEpisode = { show, ep -> vm.queueDiscoverEpisode(show, ep) },
             onPlayEpisode = { show, ep -> vm.playDiscoverEpisode(show, ep) },
         )
-        return
-    }
+    } else {
 
     Column(modifier = Modifier.fillMaxSize()) {
         Column(
@@ -110,7 +132,11 @@ fun DiscoverScreen(
                 leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, tint = PodColors.Gold) },
                 trailingIcon = {
                     if (query.isNotBlank()) {
-                        IconButton(onClick = { vm.updateSearchQuery("") }) {
+                        IconButton(onClick = {
+                            vm.updateSearchQuery("")
+                            focusManager.clearFocus()
+                            keyboard?.hide()
+                        }) {
                             Icon(Icons.Rounded.Close, contentDescription = "Clear", tint = PodColors.Muted)
                         }
                     }
@@ -121,6 +147,7 @@ fun DiscoverScreen(
                     onSearch = {
                         vm.performSearch()
                         keyboard?.hide()
+                        focusManager.clearFocus()
                     }
                 ),
                 shape = RoundedCornerShape(16.dp),
@@ -142,90 +169,192 @@ fun DiscoverScreen(
             }
         }
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = if (query.isBlank()) "Curated starters" else "Search results",
-                style = PodType.kicker,
-            )
-            if (searching) {
-                CircularProgressIndicator(
-                    color = PodColors.Gold,
-                    strokeWidth = 1.8.dp,
-                    modifier = Modifier.size(16.dp),
+        if (query.trim().length >= 2) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Search results",
+                    style = PodType.kicker,
                 )
-            }
-        }
-
-        LazyColumn(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
-            contentPadding = PaddingValues(bottom = 28.dp),
-        ) {
-            items(results, key = { it.feedUrl }) { item ->
-                val isSubscribed = isDirectoryItemSubscribed(item)
-                val isWorking = item.feedUrl.trim() in subscribingUrls
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable {
-                            keyboard?.hide()
-                            vm.openDiscoverPreview(item)
-                        }
-                        .padding(horizontal = 20.dp, vertical = 11.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(56.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(PodColors.SurfaceElev)
-                            .border(0.75.dp, PodColors.Border, RoundedCornerShape(12.dp)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        if (item.artworkUrl.isNotBlank()) {
-                            AsyncImage(
-                                model = item.artworkUrl,
-                                contentDescription = item.title,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize(),
-                            )
-                        } else {
-                            BrandMark(size = 24.dp)
-                        }
-                    }
-
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(item.title, style = PodType.cardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        if (item.author.isNotBlank()) {
-                            Text(item.author, style = PodType.cardSub, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                        if (item.genre.isNotBlank()) {
-                            Text(item.genre, style = PodType.cardSub.copy(fontSize = 12.sp))
-                        }
-                    }
-
-                    FollowButtonPill(
-                        isSubscribed = isSubscribed,
-                        isWorking = isWorking,
-                        onFollow = { vm.subscribe(item.feedUrl, item.artworkUrl) },
+                if (searching) {
+                    CircularProgressIndicator(
+                        color = PodColors.Gold,
+                        strokeWidth = 1.8.dp,
+                        modifier = Modifier.size(16.dp),
                     )
                 }
-                HorizontalDivider(
-                    color = PodColors.Border,
-                    thickness = 0.6.dp,
-                    modifier = Modifier.padding(horizontal = 20.dp),
-                )
             }
         }
+
+        if (query.trim().length < 2) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp, vertical = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text("Search podcasts", style = PodType.cardTitle)
+                Text(
+                    "Type a show name, host, or topic — nothing is sent until you search. You can also add an RSS URL or import OPML above.",
+                    style = PodType.cardSub,
+                )
+            }
+        } else if (results.isEmpty() && !searching) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp, vertical = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text("No shows found", style = PodType.cardTitle)
+                Text("Try another keyword or add the podcast's RSS feed directly.", style = PodType.cardSub)
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                contentPadding = PaddingValues(bottom = 28.dp),
+            ) {
+                itemsIndexed(results, key = { idx, item -> "${item.feedUrl}#$idx" }) { _, item ->
+                    val subMatch = findSubscribedShow(item)
+                    val isSubscribed = subMatch != null
+                    val isWorking = item.feedUrl.trim() in subscribingUrls
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                keyboard?.hide()
+                                focusManager.clearFocus()
+                                vm.openDiscoverPreview(item)
+                            }
+                            .padding(horizontal = 20.dp, vertical = 11.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(56.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(PodColors.SurfaceElev)
+                                .border(0.75.dp, PodColors.Border, RoundedCornerShape(12.dp)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (item.artworkUrl.isNotBlank()) {
+                                AsyncImage(
+                                    model = item.artworkUrl,
+                                    contentDescription = item.title,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            } else {
+                                BrandMark(size = 24.dp)
+                            }
+                        }
+
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(item.title, style = PodType.cardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (item.author.isNotBlank()) {
+                                Text(item.author, style = PodType.cardSub, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            if (item.genre.isNotBlank()) {
+                                Text(item.genre, style = PodType.cardSub.copy(fontSize = 12.sp))
+                            }
+                        }
+
+                        FollowButtonPill(
+                            isSubscribed = isSubscribed,
+                            isWorking = isWorking,
+                            onClick = {
+                                if (subMatch != null) unfollowTarget = subMatch
+                                else vm.subscribe(item.feedUrl, item.artworkUrl)
+                            },
+                        )
+                    }
+                    HorizontalDivider(
+                        color = PodColors.Border,
+                        thickness = 0.6.dp,
+                        modifier = Modifier.padding(horizontal = 20.dp),
+                    )
+                }
+            }
+        }
+    }
+    }
+
+    unfollowTarget?.let { target ->
+        val savedCount = remember(queue, target.id) { queue.count { it.episode.showId == target.id } }
+        var deleteSaved by remember(target.id) { mutableStateOf(false) }
+        AlertDialog(
+            onDismissRequest = { unfollowTarget = null },
+            containerColor = PodColors.SurfaceElev,
+            title = { Text("Unfollow ${target.title}?", style = PodType.cardTitle.copy(fontSize = 20.sp)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        text = "Removes this podcast and its Inbox items. Anything currently playing will continue.",
+                        style = PodType.cardSub,
+                    )
+                    if (savedCount > 0) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(PodColors.Surface)
+                                .border(
+                                    1.dp,
+                                    if (deleteSaved) PodColors.Danger.copy(alpha = 0.5f) else PodColors.Border,
+                                    RoundedCornerShape(12.dp),
+                                )
+                                .clickable { deleteSaved = !deleteSaved }
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Checkbox(
+                                checked = deleteSaved,
+                                onCheckedChange = { deleteSaved = it },
+                                colors = CheckboxDefaults.colors(
+                                    checkedColor = PodColors.Danger,
+                                    uncheckedColor = PodColors.Muted,
+                                    checkmarkColor = PodColors.Ivory,
+                                ),
+                            )
+                            Text(
+                                text = "Also delete $savedCount saved episode${if (savedCount == 1) "" else "s"}",
+                                style = PodType.cardSub.copy(color = PodColors.Ivory),
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        unfollowTarget = null
+                        vm.unsubscribe(target, deleteSaved = deleteSaved)
+                    },
+                ) {
+                    Text(
+                        text = if (deleteSaved) "Unfollow & delete" else "Unfollow",
+                        style = PodType.label.copy(color = PodColors.Danger),
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { unfollowTarget = null }) {
+                    Text("Cancel", style = PodType.label.copy(color = PodColors.Muted))
+                }
+            },
+        )
     }
 
     if (rssDialogOpen) {
@@ -324,6 +453,7 @@ fun DiscoverScreen(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
 private fun DiscoverShowDetailScreen(
     state: DiscoverPreviewState,
@@ -333,6 +463,7 @@ private fun DiscoverShowDetailScreen(
     artworkPreference: ArtworkPreference,
     onBack: () -> Unit,
     onFollow: () -> Unit,
+    onUnfollow: () -> Unit,
     onQueueEpisode: (PodcastShow, Episode) -> Unit,
     onPlayEpisode: (PodcastShow, Episode) -> Unit,
 ) {
@@ -356,6 +487,7 @@ private fun DiscoverShowDetailScreen(
     }
     var descExpanded by remember { mutableStateOf(false) }
     var notesEpisode by remember { mutableStateOf<Episode?>(null) }
+    var actionEpisode by remember { mutableStateOf<Episode?>(null) }
     val haptic = LocalHapticFeedback.current
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -373,7 +505,7 @@ private fun DiscoverShowDetailScreen(
             FollowButtonPill(
                 isSubscribed = isSubscribed,
                 isWorking = isWorking,
-                onFollow = onFollow,
+                onClick = { if (isSubscribed) onUnfollow() else onFollow() },
             )
         }
 
@@ -477,7 +609,7 @@ private fun DiscoverShowDetailScreen(
                     }
                 }
                 else -> {
-                    items(episodes, key = { it.guid }) { ep ->
+                    itemsIndexed(episodes, key = { idx, ep -> "${ep.guid}#$idx" }) { _, ep ->
                         val isQueued = ep.guid in queuedGuids
                         TactileSwipeRow(
                             enableSwipeRight = false,
@@ -491,7 +623,13 @@ private fun DiscoverShowDetailScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .background(PodColors.Black)
-                                    .clickable { notesEpisode = ep }
+                                    .combinedClickable(
+                                        onClick = { notesEpisode = ep },
+                                        onLongClick = {
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            actionEpisode = ep
+                                        },
+                                    )
                                     .padding(horizontal = 20.dp, vertical = 13.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
@@ -573,13 +711,13 @@ private fun DiscoverShowDetailScreen(
                                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                             onQueueEpisode(resolvedShow, ep)
                                         },
-                                        modifier = Modifier.size(36.dp),
+                                        modifier = Modifier.size(44.dp),
                                     ) {
                                         Icon(
                                             imageVector = if (isQueued) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
                                             contentDescription = if (isQueued) "Saved" else "Save",
                                             tint = if (isQueued) PodColors.GoldBright else PodColors.Gold,
-                                            modifier = Modifier.size(21.dp),
+                                            modifier = Modifier.size(24.dp),
                                         )
                                     }
                                 }
@@ -605,13 +743,91 @@ private fun DiscoverShowDetailScreen(
             onToggleQueue = { onQueueEpisode(resolvedShow, ep) },
         )
     }
+
+    actionEpisode?.let { ep ->
+        val isQueued = ep.guid in queuedGuids
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { actionEpisode = null },
+            sheetState = sheetState,
+            containerColor = PodColors.Surface,
+            scrimColor = PodColors.Scrim,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 22.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(resolvedShow.title, style = PodType.kicker, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(ep.title, style = PodType.cardTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                HorizontalDivider(
+                    color = PodColors.Border,
+                    thickness = 0.75.dp,
+                    modifier = Modifier.padding(vertical = 10.dp),
+                )
+                DiscoverEpisodeActionRow(
+                    icon = Icons.Rounded.PlayArrow,
+                    label = "Play",
+                    tint = PodColors.GoldBright,
+                    onClick = {
+                        actionEpisode = null
+                        onPlayEpisode(resolvedShow, ep)
+                    },
+                )
+                DiscoverEpisodeActionRow(
+                    icon = if (isQueued) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkAdd,
+                    label = if (isQueued) "Saved" else "Save",
+                    tint = if (isQueued) PodColors.GoldBright else PodColors.Ivory,
+                    onClick = {
+                        actionEpisode = null
+                        onQueueEpisode(resolvedShow, ep)
+                    },
+                )
+                DiscoverEpisodeActionRow(
+                    icon = if (isSubscribed) Icons.Rounded.RemoveCircleOutline else Icons.Rounded.Add,
+                    label = if (isSubscribed) "Unfollow ${resolvedShow.title}" else "Follow ${resolvedShow.title}",
+                    tint = if (isSubscribed) PodColors.Danger else PodColors.Ivory,
+                    enabled = !isWorking,
+                    onClick = {
+                        actionEpisode = null
+                        if (isSubscribed) onUnfollow() else onFollow()
+                    },
+                )
+                Spacer(Modifier.height(12.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun DiscoverEpisodeActionRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    tint: androidx.compose.ui.graphics.Color,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(enabled = enabled) { onClick() }
+            .padding(horizontal = 8.dp, vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+        Text(label, style = PodType.cardTitle.copy(color = tint), maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
 }
 
 @Composable
 private fun FollowButtonPill(
     isSubscribed: Boolean,
     isWorking: Boolean,
-    onFollow: () -> Unit,
+    onClick: () -> Unit,
 ) {
     Box(
         modifier = Modifier
@@ -622,29 +838,29 @@ private fun FollowButtonPill(
                 if (isSubscribed) PodColors.Green.copy(alpha = 0.5f) else PodColors.BorderGold,
                 RoundedCornerShape(999.dp),
             )
-            .clickable(enabled = !isSubscribed && !isWorking) { onFollow() }
-            .padding(horizontal = 14.dp, vertical = 7.dp),
+            .clickable(enabled = !isWorking) { onClick() }
+            .padding(horizontal = 15.dp, vertical = 9.dp),
         contentAlignment = Alignment.Center,
     ) {
         when {
             isWorking -> CircularProgressIndicator(
                 color = PodColors.GoldBright,
-                strokeWidth = 1.6.dp,
-                modifier = Modifier.size(14.dp),
+                strokeWidth = 1.8.dp,
+                modifier = Modifier.size(16.dp),
             )
             isSubscribed -> Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
             ) {
-                Icon(Icons.Rounded.Check, contentDescription = null, tint = PodColors.Green, modifier = Modifier.size(14.dp))
-                Text("Following", style = PodType.label.copy(color = PodColors.Green, fontSize = 12.sp))
+                Icon(Icons.Rounded.Check, contentDescription = null, tint = PodColors.Green, modifier = Modifier.size(16.dp))
+                Text("Following", style = PodType.label.copy(color = PodColors.Green, fontSize = 13.sp))
             }
             else -> Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
             ) {
-                Icon(Icons.Rounded.Add, contentDescription = null, tint = PodColors.GoldBright, modifier = Modifier.size(14.dp))
-                Text("Follow", style = PodType.label.copy(color = PodColors.GoldBright, fontSize = 12.sp))
+                Icon(Icons.Rounded.Add, contentDescription = null, tint = PodColors.GoldBright, modifier = Modifier.size(16.dp))
+                Text("Follow", style = PodType.label.copy(color = PodColors.GoldBright, fontSize = 13.sp))
             }
         }
     }
@@ -658,15 +874,13 @@ private fun QuickDiscoverPill(
 ) {
     Row(
         modifier = Modifier
-            .clip(RoundedCornerShape(999.dp))
-            .background(PodColors.Surface)
-            .border(1.dp, PodColors.Border, RoundedCornerShape(999.dp))
+            .clip(RoundedCornerShape(10.dp))
             .clickable { onClick() }
-            .padding(horizontal = 13.dp, vertical = 8.dp),
+            .padding(horizontal = 8.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
     ) {
-        Icon(icon, contentDescription = null, tint = PodColors.Gold, modifier = Modifier.size(15.dp))
-        Text(label, style = PodType.label.copy(color = PodColors.IvorySoft, fontSize = 12.sp))
+        Icon(icon, contentDescription = null, tint = PodColors.Gold, modifier = Modifier.size(18.dp))
+        Text(label, style = PodType.label.copy(color = PodColors.IvorySoft, fontSize = 14.sp))
     }
 }

@@ -12,12 +12,17 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import com.koanoto.app.model.Episode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.io.File
+import kotlin.math.abs
 
 enum class SleepTimerMode {
     OFF,
@@ -63,6 +68,7 @@ class PodcastPlayer(context: Context) {
     private var dynamicsProcessing: DynamicsProcessing? = null
     private var dynamicsSessionId: Int = C.AUDIO_SESSION_ID_UNSET
     private var volumeLevelingEnabled: Boolean = false
+    private var desiredSpeed: Float = 1.0f
     private var pausedAtMs: Long = 0L
     private var activeSkipOutroSec: Int = 0
     private var sleepEndAtMs: Long = 0L
@@ -79,14 +85,34 @@ class PodcastPlayer(context: Context) {
             .setUsage(C.USAGE_MEDIA)
             .setContentType(C.AUDIO_CONTENT_TYPE_SPEECH)
             .build()
+        // Spoken-word low-latency buffer tuning: start playback after ~600ms buffered instead of ExoPlayer's 2.5s video default
+        val loadControl = DefaultLoadControl.Builder()
+            .setBufferDurationsMs(
+                15_000, // minBufferMs
+                60_000, // maxBufferMs
+                600,    // bufferForPlaybackMs (fast start)
+                1_500,  // bufferForPlaybackAfterRebufferMs
+            )
+            .setPrioritizeTimeOverSizeThresholds(true)
+            .build()
+        val httpFactory = DefaultHttpDataSource.Factory()
+            .setUserAgent("Mozilla/5.0 (Linux; Android 16) Koanoto/0.9")
+            .setConnectTimeoutMs(10_000)
+            .setReadTimeoutMs(15_000)
+            .setAllowCrossProtocolRedirects(true)
+        val mediaSourceFactory = DefaultMediaSourceFactory(DefaultDataSource.Factory(appCtx, httpFactory))
         return ExoPlayer.Builder(appCtx)
+            .setLoadControl(loadControl)
+            .setMediaSourceFactory(mediaSourceFactory)
             .setAudioAttributes(attrs, true)
             .setHandleAudioBecomingNoisy(true)
             .build()
             .also { p ->
                 p.addListener(object : Player.Listener {
                     override fun onIsPlayingChanged(isPlaying: Boolean) {
-                        if (!isPlaying) {
+                        if (isPlaying) {
+                            enforceDesiredSpeed(p)
+                        } else {
                             pausedAtMs = System.currentTimeMillis()
                             persistNow(p)
                         }
@@ -95,10 +121,7 @@ class PodcastPlayer(context: Context) {
 
                     override fun onPlaybackStateChanged(playbackState: Int) {
                         if (playbackState == Player.STATE_READY) {
-                            val targetSpeed = _state.value.speed
-                            if (p.playbackParameters.speed != targetSpeed) {
-                                p.setPlaybackSpeed(targetSpeed)
-                            }
+                            enforceDesiredSpeed(p)
                             applyVolumeLeveling(p, volumeLevelingEnabled)
                         }
                         if (playbackState == Player.STATE_ENDED) {
@@ -119,6 +142,12 @@ class PodcastPlayer(context: Context) {
             }
     }
 
+    private fun enforceDesiredSpeed(p: ExoPlayer) {
+        if (abs(p.playbackParameters.speed - desiredSpeed) > 0.001f) {
+            p.setPlaybackParameters(PlaybackParameters(desiredSpeed, 1.0f))
+        }
+    }
+
     fun playEpisode(
         episode: Episode,
         speed: Float,
@@ -129,6 +158,8 @@ class PodcastPlayer(context: Context) {
     ) {
         runMain {
             val p = ensurePlayer()
+            val clampedSpeed = (Math.round(speed.coerceIn(0.5f, 3.0f) * 20f) / 20f)
+            desiredSpeed = clampedSpeed
             volumeLevelingEnabled = volumeLeveling
             completedGuardEpisodeId = -1L
             activeSkipOutroSec = skipOutroSec.coerceAtLeast(0)
@@ -144,27 +175,29 @@ class PodcastPlayer(context: Context) {
                 else -> 0.0
             }
 
+            // Update state BEFORE prepare/play so synchronous STATE_READY callbacks read the new speed
+            _state.value = _state.value.copy(
+                episode = episode,
+                playing = autoPlay,
+                buffering = autoPlay && local == null,
+                positionSec = startSec,
+                durationSec = episode.durationSec,
+                speed = clampedSpeed,
+                error = "",
+            )
+
             p.stop()
             p.clearMediaItems()
             p.volume = 1.0f
             p.setMediaItem(MediaItem.fromUri(uri))
-            p.playbackParameters = PlaybackParameters(speed.coerceIn(0.5f, 3.0f), 1.0f)
+            p.setPlaybackParameters(PlaybackParameters(clampedSpeed, 1.0f))
             p.prepare()
             if (startSec > 0.0) {
                 p.seekTo((startSec * 1000.0).toLong())
             }
             if (autoPlay) p.play() else p.pause()
+            p.setPlaybackParameters(PlaybackParameters(clampedSpeed, 1.0f))
             applyVolumeLeveling(p, volumeLevelingEnabled)
-
-            _state.value = _state.value.copy(
-                episode = episode,
-                playing = autoPlay,
-                buffering = autoPlay,
-                positionSec = startSec,
-                durationSec = episode.durationSec,
-                speed = speed.coerceIn(0.5f, 3.0f),
-                error = "",
-            )
         }
     }
 
@@ -236,7 +269,8 @@ class PodcastPlayer(context: Context) {
     fun setSpeed(speed: Float) {
         val clamped = (Math.round(speed.coerceIn(0.5f, 3.0f) * 20f) / 20f)
         runMain {
-            player?.setPlaybackSpeed(clamped)
+            desiredSpeed = clamped
+            player?.setPlaybackParameters(PlaybackParameters(clamped, 1.0f))
             _state.value = _state.value.copy(speed = clamped)
         }
     }

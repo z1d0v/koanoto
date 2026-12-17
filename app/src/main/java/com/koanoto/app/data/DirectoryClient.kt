@@ -2,14 +2,27 @@ package com.koanoto.app.data
 
 import com.koanoto.app.model.Chapter
 import com.koanoto.app.model.DirectoryPodcast
+import com.koanoto.app.model.FeedIdentity
+import com.koanoto.app.model.FuzzySearch
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.Credentials
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
 import org.json.JSONObject
+import java.io.IOException
 import java.net.URLEncoder
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 sealed class FeedFetchResult {
     data object NotModified : FeedFetchResult()
@@ -30,96 +43,164 @@ class DirectoryClient(
         .build()
 ) {
     companion object {
-        private const val USER_AGENT = "Mozilla/5.0 (Linux; Android 15) Koanoto/0.8"
-
-        // Well-known Apple Podcast collection IDs for live artwork + feed lookup
-        private const val CURATED_ITUNES_IDS = "394775318,1167126127,788236947,1441923632,1050462261,1537788786,1548604447,917918570"
-
-        val FALLBACK_STARTERS = listOf(
-            DirectoryPodcast(
-                title = "99% Invisible",
-                author = "Roman Mars",
-                feedUrl = "https://feeds.simplecast.com/BqbsxVfO",
-                artworkUrl = "",
-                genre = "Design",
-            ),
-            DirectoryPodcast(
-                title = "Twenty Thousand Hertz",
-                author = "Defacto Sound",
-                feedUrl = "https://feeds.megaphone.fm/20k",
-                artworkUrl = "",
-                genre = "Sound & Audio",
-            ),
-            DirectoryPodcast(
-                title = "Song Exploder",
-                author = "Hrishikesh Hirway",
-                feedUrl = "https://feeds.megaphone.fm/songexploder",
-                artworkUrl = "",
-                genre = "Music",
-            ),
-            DirectoryPodcast(
-                title = "Darknet Diaries",
-                author = "Jack Rhysider",
-                feedUrl = "https://feeds.megaphone.fm/darknetdiaries",
-                artworkUrl = "",
-                genre = "Technology",
-            ),
-            DirectoryPodcast(
-                title = "Acquired",
-                author = "Ben Gilbert & David Rosenthal",
-                feedUrl = "https://feeds.transistor.fm/acquired",
-                artworkUrl = "",
-                genre = "Business",
-            ),
-            DirectoryPodcast(
-                title = "The Rest Is History",
-                author = "Goalhanger",
-                feedUrl = "https://feeds.megaphone.fm/GLT4787413333",
-                artworkUrl = "",
-                genre = "History",
-            ),
-        )
+        private const val USER_AGENT = "Mozilla/5.0 (Linux; Android 16) Koanoto/0.9"
     }
 
-    /**
-     * Fetches curated podcasts live from Apple's iTunes Lookup API so every starter has fresh,
-     * high-res mzstatic.com artwork and current RSS feed URLs.
-     */
-    suspend fun fetchCuratedPodcasts(): List<DirectoryPodcast> = withContext(Dispatchers.IO) {
-        runCatching {
-            val url = "https://itunes.apple.com/lookup?id=$CURATED_ITUNES_IDS&entity=podcast"
-            val req = Request.Builder().url(url).header("User-Agent", USER_AGENT).build()
-            http.newCall(req).execute().use { resp ->
-                if (!resp.isSuccessful) return@withContext FALLBACK_STARTERS
-                val parsed = parseItunesResults(resp.body?.string().orEmpty())
-                if (parsed.isNotEmpty()) parsed else FALLBACK_STARTERS
-            }
-        }.getOrDefault(FALLBACK_STARTERS)
-    }
+    private val searchCache = ConcurrentHashMap<String, List<DirectoryPodcast>>()
 
-    suspend fun searchItunes(query: String): List<DirectoryPodcast> = withContext(Dispatchers.IO) {
+    suspend fun searchItunes(
+        query: String,
+        spellSuggestion: String? = null,
+    ): List<DirectoryPodcast> = withContext(Dispatchers.IO) {
         val trimmed = query.trim()
         if (trimmed.isBlank()) return@withContext emptyList()
-        val encoded = URLEncoder.encode(trimmed, "UTF-8")
+        val cacheKey = trimmed.lowercase()
+        searchCache[cacheKey]?.let { return@withContext it }
+
+        val primary = queryItunesSingle(trimmed)
+
+        // If exact Apple iTunes query returned plenty of results, return fast!
+        if (primary.size >= 4) {
+            if (searchCache.size > 40) searchCache.clear()
+            searchCache[cacheKey] = primary
+            return@withContext primary
+        }
+
+        // Typo recovery: run on-device spell suggestion, relaxed prefix/word queries, and free keyless fyyd fallback in parallel
+        val fallbackQueries = buildList {
+            val sug = spellSuggestion?.trim().orEmpty()
+            if (sug.length >= 3 && !sug.equals(trimmed, ignoreCase = true)) add(sug)
+            addAll(FuzzySearch.generateRelaxedQueries(trimmed))
+        }.distinct().take(3)
+
+        val extraLists = coroutineScope {
+            val itunesTasks = fallbackQueries.map { q ->
+                async { runCatching { queryItunesSingle(q) }.getOrDefault(emptyList()) }
+            }
+            val fyydTask = async { runCatching { queryFyyd(trimmed) }.getOrDefault(emptyList()) }
+            val fyydSugTask = spellSuggestion?.trim()?.takeIf { it.length >= 3 && !it.equals(trimmed, ignoreCase = true) }?.let { sug ->
+                async { runCatching { queryFyyd(sug) }.getOrDefault(emptyList()) }
+            }
+            (itunesTasks + listOfNotNull(fyydTask, fyydSugTask)).awaitAll()
+        }
+
+        val rankQuery = spellSuggestion?.takeIf { it.isNotBlank() } ?: trimmed
+        val merged = mergeAndRankResults(
+            originalQuery = trimmed,
+            spellSuggestion = rankQuery,
+            primary = primary,
+            extras = extraLists.flatten(),
+        )
+        if (searchCache.size > 40) searchCache.clear()
+        searchCache[cacheKey] = merged
+        merged
+    }
+
+    private suspend fun queryItunesSingle(term: String): List<DirectoryPodcast> {
+        val encoded = URLEncoder.encode(term, "UTF-8")
         val url = "https://itunes.apple.com/search?media=podcast&entity=podcast&limit=25&term=$encoded"
+        val body = executeCancellableGet(url)
+        return parseItunesResults(body)
+    }
+
+    private suspend fun queryFyyd(term: String): List<DirectoryPodcast> {
+        val encoded = URLEncoder.encode(term, "UTF-8")
+        val url = "https://api.fyyd.de/0.2/search/podcast?title=$encoded&count=15"
+        val body = executeCancellableGet(url)
+        return parseFyydResults(body)
+    }
+
+    private suspend fun executeCancellableGet(url: String): String {
         val req = Request.Builder()
             .url(url)
             .header("User-Agent", USER_AGENT)
             .build()
-        http.newCall(req).execute().use { resp ->
-            if (!resp.isSuccessful) error("Search HTTP ${resp.code}")
-            parseItunesResults(resp.body?.string().orEmpty())
+        val call = http.newCall(req)
+        return suspendCancellableCoroutine { cont ->
+            cont.invokeOnCancellation { call.cancel() }
+            call.enqueue(object : Callback {
+                override fun onFailure(call: Call, e: IOException) {
+                    if (cont.isActive) cont.resumeWithException(e)
+                }
+
+                override fun onResponse(call: Call, response: Response) {
+                    response.use { resp ->
+                        if (!resp.isSuccessful) {
+                            if (cont.isActive) cont.resumeWithException(IllegalStateException("Search HTTP ${resp.code}"))
+                            return
+                        }
+                        val text = resp.body?.string().orEmpty()
+                        if (cont.isActive) cont.resume(text)
+                    }
+                }
+            })
         }
     }
 
-    private fun parseItunesResults(body: String): List<DirectoryPodcast> {
+    internal fun mergeAndRankResults(
+        originalQuery: String,
+        spellSuggestion: String,
+        primary: List<DirectoryPodcast>,
+        extras: List<DirectoryPodcast>,
+    ): List<DirectoryPodcast> {
+        val seen = HashSet<String>()
+        val scored = mutableListOf<Pair<DirectoryPodcast, Double>>()
+
+        fun addCandidate(item: DirectoryPodcast, boost: Double) {
+            val key = FeedIdentity.normalizeUrl(item.feedUrl).ifBlank { item.feedUrl.lowercase() }
+            if (!seen.add(key)) return
+            val sOrig = FuzzySearch.scoreMatch(originalQuery, item.title, item.author, item.genre)
+            val sSug = if (!spellSuggestion.equals(originalQuery, ignoreCase = true)) {
+                FuzzySearch.scoreMatch(spellSuggestion, item.title, item.author, item.genre) * 0.96
+            } else 0.0
+            val score = maxOf(sOrig, sSug) + boost
+            // Filter out completely unrelated relaxed-query noise unless it came from primary exact iTunes results
+            if (boost > 0.0 || score >= 0.42) {
+                scored.add(item to score)
+            }
+        }
+
+        primary.forEach { addCandidate(it, boost = 0.25) }
+        extras.forEach { addCandidate(it, boost = 0.0) }
+        return scored.sortedByDescending { it.second }.map { it.first }.take(25)
+    }
+
+    internal fun parseFyydResults(body: String): List<DirectoryPodcast> {
+        val root = runCatching { JSONObject(body) }.getOrNull() ?: return emptyList()
+        val arr = root.optJSONArray("data") ?: return emptyList()
+        val seenFeeds = HashSet<String>(arr.length())
+        return buildList(arr.length()) {
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                val feed = obj.optString("xmlURL", "").trim()
+                if (feed.isBlank()) continue
+                val normKey = FeedIdentity.normalizeUrl(feed).ifBlank { feed.lowercase() }
+                if (!seenFeeds.add(normKey)) continue
+                add(
+                    DirectoryPodcast(
+                        title = obj.optString("title", ""),
+                        author = obj.optString("author", ""),
+                        feedUrl = feed,
+                        artworkUrl = obj.optString("imgURL", obj.optString("thumbImageURL", "")),
+                        genre = "",
+                        episodeCount = obj.optInt("episode_count", 0),
+                    )
+                )
+            }
+        }
+    }
+
+    internal fun parseItunesResults(body: String): List<DirectoryPodcast> {
         val root = JSONObject(body)
         val arr = root.optJSONArray("results") ?: return emptyList()
+        val seenFeeds = HashSet<String>(arr.length())
         return buildList(arr.length()) {
             for (i in 0 until arr.length()) {
                 val obj = arr.optJSONObject(i) ?: continue
                 val feed = obj.optString("feedUrl", "").trim()
                 if (feed.isBlank()) continue
+                val normKey = FeedIdentity.normalizeUrl(feed).ifBlank { feed.lowercase() }
+                if (!seenFeeds.add(normKey)) continue
                 add(
                     DirectoryPodcast(
                         title = obj.optString("collectionName", obj.optString("trackName", "")),

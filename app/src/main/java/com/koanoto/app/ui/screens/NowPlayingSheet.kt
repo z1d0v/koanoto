@@ -16,11 +16,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -45,7 +42,6 @@ import com.koanoto.app.ui.components.EpisodeSeekBar
 import com.koanoto.app.ui.components.HarmonicEqBars
 import com.koanoto.app.ui.components.RichShowNotes
 import com.koanoto.app.ui.components.shareEpisode
-import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -59,22 +55,18 @@ fun NowPlayingSheet(
     val pb by vm.playback.collectAsState()
     val settings by vm.settings.collectAsState()
     val queuedIds by vm.queuedEpisodeIds.collectAsState()
-    val haloColor by vm.haloColor.collectAsState()
+    val coverBg by vm.coverBackground.collectAsState()
     val haptic = LocalHapticFeedback.current
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
 
     val ep = pb.episode ?: return
     val isSaved = ep.id in queuedIds
-    val animHalo by animateColorAsState(haloColor, tween(900), label = "halo")
-
-    val inf = rememberInfiniteTransition(label = "haloPulse")
-    val haloScale by inf.animateFloat(
-        initialValue = 0.94f,
-        targetValue = 1.07f,
-        animationSpec = infiniteRepeatable(tween(7500, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "haloScale",
-    )
+    val targetBg = if (settings.matchCoverBackground && coverBg != null) {
+        if (PodColors.IsDark) coverBg!!.dark else coverBg!!.light
+    } else {
+        PodColors.Black
+    }
+    val animBg by animateColorAsState(targetBg, tween(350), label = "playerBg")
 
     val scrollState = rememberScrollState()
     var sleepSheetOpen by remember { mutableStateOf(false) }
@@ -140,30 +132,10 @@ fun NowPlayingSheet(
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .background(PodColors.Black)
+            .background(animBg)
             .nestedScroll(pullCollapseConnection),
     ) {
         val viewportHeight = maxHeight
-
-        // Diffused breathing gallery spotlight behind hero artwork
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .padding(top = 56.dp)
-                .size(360.dp)
-                .scale(haloScale)
-                .blur(74.dp)
-                .background(
-                    Brush.radialGradient(
-                        listOf(
-                            animHalo.copy(alpha = 0.28f),
-                            animHalo.copy(alpha = 0.06f),
-                            Color.Transparent,
-                        )
-                    ),
-                    CircleShape,
-                ),
-        )
 
         Column(
             modifier = Modifier
@@ -188,12 +160,12 @@ fun NowPlayingSheet(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(40.dp)
+                            .size(44.dp)
                             .clip(CircleShape)
                             .clickable { onCollapse() },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Close", tint = PodColors.IvorySoft, modifier = Modifier.size(28.dp))
+                        Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Close", tint = PodColors.IvorySoft, modifier = Modifier.size(30.dp))
                     }
 
                     Box(
@@ -210,7 +182,7 @@ fun NowPlayingSheet(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(40.dp)
+                                .size(44.dp)
                                 .clip(CircleShape)
                                 .clickable { shareEpisode(context, ep, atPositionSec = pb.positionSec) },
                             contentAlignment = Alignment.Center,
@@ -219,12 +191,12 @@ fun NowPlayingSheet(
                                 Icons.Rounded.Share,
                                 contentDescription = "Share episode",
                                 tint = PodColors.IvorySoft,
-                                modifier = Modifier.size(19.dp),
+                                modifier = Modifier.size(22.dp),
                             )
                         }
                         Box(
                             modifier = Modifier
-                                .size(40.dp)
+                                .size(44.dp)
                                 .clip(CircleShape)
                                 .background(if (pb.sleepTimer.active) PodColors.GoldWash else Color.Transparent)
                                 .clickable { sleepSheetOpen = true },
@@ -234,7 +206,7 @@ fun NowPlayingSheet(
                                 Icons.Rounded.Bedtime,
                                 contentDescription = "Sleep Timer",
                                 tint = if (pb.sleepTimer.active) PodColors.GoldBright else PodColors.IvorySoft,
-                                modifier = Modifier.size(21.dp),
+                                modifier = Modifier.size(24.dp),
                             )
                         }
                     }
@@ -358,14 +330,8 @@ fun NowPlayingSheet(
                             modifier = Modifier
                                 .align(Alignment.CenterStart)
                                 .width(64.dp)
-                                .height(38.dp)
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(if (pb.speed != 1.0f) PodColors.GoldWash else Color.Transparent)
-                                .border(
-                                    1.dp,
-                                    if (pb.speed != 1.0f) PodColors.BorderGold else PodColors.Border,
-                                    RoundedCornerShape(999.dp),
-                                )
+                                .height(44.dp)
+                                .clip(RoundedCornerShape(12.dp))
                                 .clickable {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     vm.cyclePlaybackSpeed()
@@ -377,9 +343,9 @@ fun NowPlayingSheet(
                                 maxLines = 1,
                                 softWrap = false,
                                 style = PodType.mono.copy(
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = if (pb.speed != 1.0f) PodColors.GoldBright else PodColors.IvorySoft,
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = PodColors.IvorySoft,
                                 ),
                             )
                         }
@@ -387,7 +353,7 @@ fun NowPlayingSheet(
                         Row(
                             modifier = Modifier.align(Alignment.Center),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(20.dp),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
                         ) {
                             SkipCircleButton(isForward = false) {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -396,7 +362,7 @@ fun NowPlayingSheet(
 
                             Box(
                                 modifier = Modifier
-                                    .size(66.dp)
+                                    .size(78.dp)
                                     .clip(CircleShape)
                                     .background(PodColors.GoldWash)
                                     .border(1.5.dp, PodColors.GoldBright, CircleShape)
@@ -411,8 +377,8 @@ fun NowPlayingSheet(
                                     contentDescription = if (pb.playing) "Pause" else "Play",
                                     tint = PodColors.GoldBright,
                                     modifier = Modifier
-                                        .size(34.dp)
-                                        .offset(x = if (pb.playing) 0.dp else 1.5.dp),
+                                        .size(42.dp)
+                                        .offset(x = if (pb.playing) 0.dp else 2.dp),
                                 )
                             }
 
@@ -425,7 +391,7 @@ fun NowPlayingSheet(
                         Box(
                             modifier = Modifier
                                 .align(Alignment.CenterEnd)
-                                .size(46.dp)
+                                .size(48.dp)
                                 .clip(CircleShape)
                                 .clickable {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -437,34 +403,9 @@ fun NowPlayingSheet(
                                 imageVector = if (isSaved) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
                                 contentDescription = if (isSaved) "Remove from Saved" else "Save episode",
                                 tint = if (isSaved) PodColors.GoldBright else PodColors.IvorySoft,
-                                modifier = Modifier.size(23.dp),
+                                modifier = Modifier.size(27.dp),
                             )
                         }
-                    }
-
-                    // Quiet cue inviting vertical scroll down to Show Notes
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable {
-                                scope.launch { scrollState.animateScrollTo(600) }
-                            }
-                            .padding(top = 6.dp, bottom = 2.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = "Show notes",
-                            style = PodType.cardSub.copy(fontSize = 13.sp),
-                        )
-                        Spacer(Modifier.width(4.dp))
-                        Icon(
-                            imageVector = Icons.Rounded.KeyboardArrowDown,
-                            contentDescription = "Scroll to Show Notes",
-                            tint = PodColors.Muted,
-                            modifier = Modifier.size(16.dp),
-                        )
                     }
                 }
             }
@@ -478,7 +419,6 @@ fun NowPlayingSheet(
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 HorizontalDivider(color = PodColors.Border, thickness = 0.75.dp)
-                Text("Show notes", style = PodType.kicker)
                 if (ep.summary.isBlank()) {
                     Text(
                         text = "No show notes provided for this episode.",
@@ -570,7 +510,7 @@ private fun SkipCircleButton(
 ) {
     Box(
         modifier = Modifier
-            .size(50.dp)
+            .size(56.dp)
             .clip(CircleShape)
             .clickable { onClick() },
         contentAlignment = Alignment.Center,
@@ -579,7 +519,7 @@ private fun SkipCircleButton(
             imageVector = if (isForward) Icons.Rounded.FastForward else Icons.Rounded.FastRewind,
             contentDescription = if (isForward) "Skip forward" else "Skip back",
             tint = PodColors.Ivory,
-            modifier = Modifier.size(29.dp),
+            modifier = Modifier.size(36.dp),
         )
     }
 }

@@ -15,7 +15,7 @@ class PodcastDatabase(context: Context) : SQLiteOpenHelper(
 ) {
     companion object {
         private const val DB_NAME = "koanoto.db"
-        private const val DB_VERSION = 4
+        private const val DB_VERSION = 5
     }
 
     override fun onConfigure(db: SQLiteDatabase) {
@@ -45,6 +45,7 @@ class PodcastDatabase(context: Context) : SQLiteOpenHelper(
                 etag TEXT,
                 last_modified TEXT,
                 notify_new INTEGER NOT NULL DEFAULT 0,
+                is_muted INTEGER NOT NULL DEFAULT 0,
                 auth_username TEXT NOT NULL DEFAULT '',
                 auth_password TEXT NOT NULL DEFAULT ''
             )
@@ -119,6 +120,9 @@ class PodcastDatabase(context: Context) : SQLiteOpenHelper(
             runCatching { db.execSQL("ALTER TABLE shows ADD COLUMN auth_username TEXT NOT NULL DEFAULT ''") }
             runCatching { db.execSQL("ALTER TABLE shows ADD COLUMN auth_password TEXT NOT NULL DEFAULT ''") }
             runCatching { db.execSQL("ALTER TABLE episodes ADD COLUMN episode_url TEXT NOT NULL DEFAULT ''") }
+        }
+        if (oldVersion < 5) {
+            runCatching { db.execSQL("ALTER TABLE shows ADD COLUMN is_muted INTEGER NOT NULL DEFAULT 0") }
         }
     }
 
@@ -384,6 +388,11 @@ class PodcastDatabase(context: Context) : SQLiteOpenHelper(
         writableDatabase.update("shows", cv, "id = ?", arrayOf(showId.toString()))
     }
 
+    fun setShowMuted(showId: Long, muted: Boolean) {
+        val cv = ContentValues().apply { put("is_muted", if (muted) 1 else 0) }
+        writableDatabase.update("shows", cv, "id = ?", arrayOf(showId.toString()))
+    }
+
     fun unsubscribeShow(
         showId: Long,
         deleteSaved: Boolean,
@@ -602,7 +611,7 @@ class PodcastDatabase(context: Context) : SQLiteOpenHelper(
 
     fun getInboxEpisodes(): List<Episode> {
         val sql = baseEpisodeSelect(
-            "s.is_subscribed = 1 AND e.state IN (0, 1) AND e.id NOT IN (SELECT episode_id FROM queue_items)",
+            "s.is_subscribed = 1 AND s.is_muted = 0 AND e.state IN (0, 1) AND e.id NOT IN (SELECT episode_id FROM queue_items)",
             "e.published_at DESC",
             limit = 150,
         )
@@ -630,7 +639,7 @@ class PodcastDatabase(context: Context) : SQLiteOpenHelper(
         }
     }
 
-    fun getRecentlyPlayed(limit: Int = 5, maxAgeDays: Long = 7L): List<Episode> {
+    fun getRecentlyPlayed(limit: Int = 5, maxAgeDays: Long = 3L): List<Episode> {
         val cutoffMs = System.currentTimeMillis() - maxAgeDays * 86_400_000L
         val sql = baseEpisodeSelect("e.last_played_at >= ?", "e.last_played_at DESC", limit = limit)
         return readableDatabase.rawQuery(sql, arrayOf(cutoffMs.toString())).use { c ->
@@ -826,6 +835,7 @@ class PodcastDatabase(context: Context) : SQLiteOpenHelper(
         val trimIdx = c.getColumnIndexOrThrow("trim_silence_override")
         val boostIdx = c.getColumnIndexOrThrow("voice_boost_override")
         val notifyIdx = c.getColumnIndex("notify_new")
+        val mutedIdx = c.getColumnIndex("is_muted")
         val authUserIdx = c.getColumnIndex("auth_username")
         val authPassIdx = c.getColumnIndex("auth_password")
         return PodcastShow(
@@ -844,6 +854,7 @@ class PodcastDatabase(context: Context) : SQLiteOpenHelper(
             skipOutroSec = c.getInt(c.getColumnIndexOrThrow("skip_outro_sec")),
             autoQueueMode = AutoQueueMode.fromCode(c.getInt(c.getColumnIndexOrThrow("auto_queue_mode"))),
             notifyNew = if (notifyIdx >= 0) c.getInt(notifyIdx) != 0 else false,
+            isMuted = if (mutedIdx >= 0) c.getInt(mutedIdx) != 0 else false,
             authUsername = if (authUserIdx >= 0) c.getString(authUserIdx).orEmpty() else "",
             authPassword = if (authPassIdx >= 0) c.getString(authPassIdx).orEmpty() else "",
             unplayedCount = c.getInt(c.getColumnIndexOrThrow("unplayed_count")),

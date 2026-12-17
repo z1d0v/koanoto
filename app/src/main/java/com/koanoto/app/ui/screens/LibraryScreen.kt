@@ -1,17 +1,23 @@
 package com.koanoto.app.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.VolumeOff
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.RemoveCircleOutline
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.Tune
@@ -39,10 +45,11 @@ import com.koanoto.app.ui.components.EpisodeRow
 import com.koanoto.app.ui.components.EpisodeStatusIndicator
 import com.koanoto.app.ui.components.TactileSwipeRow
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun LibraryScreen(vm: PodcastViewModel) {
     val shows by vm.shows.collectAsState()
+    val queue by vm.queue.collectAsState()
     val settings by vm.settings.collectAsState()
     val selectedShow by vm.selectedShow.collectAsState()
     val showEpisodes by vm.selectedShowEpisodes.collectAsState()
@@ -51,6 +58,19 @@ fun LibraryScreen(vm: PodcastViewModel) {
     val dlProgress by vm.downloadProgress.collectAsState()
     val refreshing by vm.refreshing.collectAsState()
     val haptic = LocalHapticFeedback.current
+    var longPressedShow by remember { mutableStateOf<PodcastShow?>(null) }
+    var unfollowFromGrid by remember { mutableStateOf<PodcastShow?>(null) }
+    val gridListState = rememberLazyListState()
+    val reselectTick by vm.tabReselectTick.collectAsState()
+
+    LaunchedEffect(reselectTick) {
+        if (reselectTick > 0 && selectedShow == null) {
+            longPressedShow = null
+            if (gridListState.firstVisibleItemIndex > 0 || gridListState.firstVisibleItemScrollOffset > 0) {
+                gridListState.animateScrollToItem(0)
+            }
+        }
+    }
 
     val sortedShows = remember(shows, settings.subsSortOrder) {
         when (settings.subsSortOrder) {
@@ -86,6 +106,7 @@ fun LibraryScreen(vm: PodcastViewModel) {
             onSaveSettings = { sp, intro, outro, autoQ, notifyNew ->
                 vm.updateShowSettings(show.id, sp, intro, outro, autoQ, notifyNew)
             },
+            onToggleMuted = { vm.toggleShowMuted(show) },
             onUnsubscribe = { deleteSaved -> vm.unsubscribe(show, deleteSaved = deleteSaved) },
         )
         return
@@ -104,14 +125,12 @@ fun LibraryScreen(vm: PodcastViewModel) {
             if (shows.isNotEmpty()) {
                 Row(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(PodColors.Surface)
-                        .border(1.dp, PodColors.BorderGold, RoundedCornerShape(999.dp))
+                        .clip(RoundedCornerShape(10.dp))
                         .clickable {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             vm.updateSettings { it.copy(subsSortOrder = it.subsSortOrder.next()) }
                         }
-                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                        .padding(horizontal = 8.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
@@ -119,11 +138,11 @@ fun LibraryScreen(vm: PodcastViewModel) {
                         imageVector = Icons.Rounded.SwapVert,
                         contentDescription = "Sort order",
                         tint = PodColors.Gold,
-                        modifier = Modifier.size(15.dp),
+                        modifier = Modifier.size(18.dp),
                     )
                     Text(
                         text = settings.subsSortOrder.label,
-                        style = PodType.cardTitle.copy(color = PodColors.GoldBright, fontSize = 12.sp),
+                        style = PodType.label.copy(color = PodColors.GoldBright, fontSize = 14.sp),
                     )
                 }
             }
@@ -161,6 +180,7 @@ fun LibraryScreen(vm: PodcastViewModel) {
                 }
             } else {
                 LazyColumn(
+                    state = gridListState,
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(bottom = 20.dp),
                 ) {
@@ -182,7 +202,13 @@ fun LibraryScreen(vm: PodcastViewModel) {
                                     .clip(shape)
                                     .background(PodColors.SurfaceElev)
                                     .border(0.75.dp, PodColors.Border, shape)
-                                    .clickable { vm.openShow(s) },
+                                    .combinedClickable(
+                                        onClick = { vm.openShow(s) },
+                                        onLongClick = {
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            longPressedShow = s
+                                        },
+                                    ),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 if (s.artworkUrl.isNotBlank()) {
@@ -200,7 +226,25 @@ fun LibraryScreen(vm: PodcastViewModel) {
                                         modifier = Modifier.padding(10.dp),
                                     )
                                 }
-                                if (s.unplayedCount > 0) {
+                                if (s.isMuted) {
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .padding(7.dp)
+                                            .size(22.dp)
+                                            .clip(CircleShape)
+                                            .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.72f))
+                                            .border(0.75.dp, PodColors.Border, CircleShape),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Rounded.VolumeOff,
+                                            contentDescription = "Muted",
+                                            tint = PodColors.Muted,
+                                            modifier = Modifier.size(13.dp),
+                                        )
+                                    }
+                                } else if (s.unplayedCount > 0) {
                                     Box(
                                         modifier = Modifier
                                             .align(Alignment.TopEnd)
@@ -221,6 +265,151 @@ fun LibraryScreen(vm: PodcastViewModel) {
             }
         }
         }
+    }
+
+    longPressedShow?.let { target ->
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { longPressedShow = null },
+            sheetState = sheetState,
+            containerColor = PodColors.Surface,
+            scrimColor = PodColors.Scrim,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 22.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(target.title, style = PodType.cardTitle.copy(fontSize = 18.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (target.author.isNotBlank()) {
+                    Text(target.author, style = PodType.cardSub, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                HorizontalDivider(
+                    color = PodColors.Border,
+                    thickness = 0.75.dp,
+                    modifier = Modifier.padding(vertical = 10.dp),
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable {
+                            longPressedShow = null
+                            vm.toggleShowMuted(target)
+                        }
+                        .padding(horizontal = 8.dp, vertical = 13.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    Icon(
+                        imageVector = if (target.isMuted) Icons.AutoMirrored.Rounded.VolumeUp else Icons.AutoMirrored.Rounded.VolumeOff,
+                        contentDescription = null,
+                        tint = PodColors.GoldBright,
+                        modifier = Modifier.size(23.dp),
+                    )
+                    Column {
+                        Text(
+                            text = if (target.isMuted) "Unmute in Inbox" else "Mute in Inbox",
+                            style = PodType.cardTitle,
+                        )
+                        Text(
+                            text = if (target.isMuted) "Show new episodes in Inbox again" else "Keep in Subs, hide new episodes from Inbox",
+                            style = PodType.cardSub,
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable {
+                            longPressedShow = null
+                            unfollowFromGrid = target
+                        }
+                        .padding(horizontal = 8.dp, vertical = 13.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.RemoveCircleOutline,
+                        contentDescription = null,
+                        tint = PodColors.Danger,
+                        modifier = Modifier.size(23.dp),
+                    )
+                    Text("Unfollow", style = PodType.cardTitle.copy(color = PodColors.Danger))
+                }
+                Spacer(Modifier.height(12.dp))
+            }
+        }
+    }
+
+    unfollowFromGrid?.let { target ->
+        val savedCount = remember(queue, target.id) { queue.count { it.episode.showId == target.id } }
+        var deleteSaved by remember(target.id) { mutableStateOf(false) }
+        AlertDialog(
+            onDismissRequest = { unfollowFromGrid = null },
+            containerColor = PodColors.SurfaceElev,
+            title = { Text("Unfollow ${target.title}?", style = PodType.cardTitle.copy(fontSize = 20.sp)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        text = "Removes this podcast and its Inbox items. Anything currently playing will continue.",
+                        style = PodType.cardSub,
+                    )
+                    if (savedCount > 0) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(PodColors.Surface)
+                                .border(
+                                    1.dp,
+                                    if (deleteSaved) PodColors.Danger.copy(alpha = 0.5f) else PodColors.Border,
+                                    RoundedCornerShape(12.dp),
+                                )
+                                .clickable { deleteSaved = !deleteSaved }
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Checkbox(
+                                checked = deleteSaved,
+                                onCheckedChange = { deleteSaved = it },
+                                colors = CheckboxDefaults.colors(
+                                    checkedColor = PodColors.Danger,
+                                    uncheckedColor = PodColors.Muted,
+                                    checkmarkColor = PodColors.Ivory,
+                                ),
+                            )
+                            Text(
+                                text = "Also delete $savedCount saved episode${if (savedCount == 1) "" else "s"}",
+                                style = PodType.cardSub.copy(color = PodColors.Ivory),
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        unfollowFromGrid = null
+                        vm.unsubscribe(target, deleteSaved = deleteSaved)
+                    },
+                ) {
+                    Text(
+                        text = if (deleteSaved) "Unfollow & delete" else "Unfollow",
+                        style = PodType.label.copy(color = PodColors.Danger),
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { unfollowFromGrid = null }) {
+                    Text("Cancel", style = PodType.label.copy(color = PodColors.Muted))
+                }
+            },
+        )
     }
 }
 
@@ -243,6 +432,7 @@ private fun ShowDetailScreen(
     onTogglePlayed: (Episode) -> Unit,
     onArchive: (Episode) -> Unit,
     onSaveSettings: (Float?, Int, Int, AutoQueueMode, Boolean) -> Unit,
+    onToggleMuted: () -> Unit,
     onUnsubscribe: (deleteSaved: Boolean) -> Unit,
 ) {
     var actionEpisode by remember { mutableStateOf<Episode?>(null) }
@@ -253,14 +443,13 @@ private fun ShowDetailScreen(
     var unplayedOnly by remember { mutableStateOf(false) }
     val savedCount = remember(episodes, queuedIds) { episodes.count { it.id in queuedIds } }
     val filteredEpisodes = remember(episodes, searchQuery, unplayedOnly) {
-        val q = searchQuery.trim().lowercase()
-        episodes.filter { ep ->
-            val stateOk = !unplayedOnly || ep.state != EpisodeState.PLAYED
-            val queryOk = q.isBlank() ||
-                ep.title.lowercase().contains(q) ||
-                ep.summary.lowercase().contains(q)
-            stateOk && queryOk
+        val q = searchQuery.trim()
+        val base = episodes.filter { ep ->
+            (!unplayedOnly || ep.state != EpisodeState.PLAYED) &&
+                (q.isBlank() || FuzzySearch.matchesEpisode(q, ep.title, ep.summary))
         }
+        if (q.isBlank()) base
+        else base.sortedByDescending { ep -> FuzzySearch.scoreMatch(q, ep.title, ep.summary) }
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -278,18 +467,16 @@ private fun ShowDetailScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Box(
+                Row(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(PodColors.Surface)
-                        .border(1.dp, PodColors.BorderGold, RoundedCornerShape(999.dp))
+                        .clip(RoundedCornerShape(10.dp))
                         .clickable { showSettingsOpen = true }
-                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Icon(Icons.Rounded.Tune, contentDescription = null, tint = PodColors.Gold, modifier = Modifier.size(15.dp))
-                        Text("Audio", style = PodType.cardTitle.copy(color = PodColors.GoldBright, fontSize = 12.sp))
-                    }
+                    Icon(Icons.Rounded.Tune, contentDescription = null, tint = PodColors.Gold, modifier = Modifier.size(19.dp))
+                    Text("Audio", style = PodType.label.copy(color = PodColors.GoldBright, fontSize = 14.sp))
                 }
             }
         }
@@ -335,20 +522,20 @@ private fun ShowDetailScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
-                            Text("${episodes.size} episodes", style = PodType.cardSub.copy(fontSize = 13.sp))
-                            Box(
+                            val epCountLabel = if (show.isMuted) "${episodes.size} episodes · Muted" else "${episodes.size} episodes"
+                            Text(
+                                text = epCountLabel,
+                                style = PodType.cardSub.copy(fontSize = 13.sp),
+                                modifier = if (show.isMuted) Modifier.clickable { onToggleMuted() } else Modifier,
+                            )
+                            Text(
+                                text = "Unfollow",
+                                style = PodType.label.copy(color = PodColors.Danger, fontSize = 14.sp),
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(999.dp))
-                                    .background(PodColors.DangerWash)
-                                    .border(1.dp, PodColors.Danger.copy(alpha = 0.5f), RoundedCornerShape(999.dp))
+                                    .clip(RoundedCornerShape(8.dp))
                                     .clickable { confirmUnfollowOpen = true }
-                                    .padding(horizontal = 11.dp, vertical = 5.dp),
-                            ) {
-                                Text(
-                                    text = "Unfollow",
-                                    style = PodType.cardTitle.copy(color = PodColors.Danger, fontSize = 12.sp),
-                                )
-                            }
+                                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                            )
                         }
                     }
                 }
@@ -397,19 +584,14 @@ private fun ShowDetailScreen(
                         )
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(if (unplayedOnly) PodColors.GoldWash else PodColors.Surface)
-                                .border(
-                                    1.dp,
-                                    if (unplayedOnly) PodColors.BorderGold else PodColors.Border,
-                                    RoundedCornerShape(999.dp),
-                                )
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (unplayedOnly) PodColors.GoldWash else androidx.compose.ui.graphics.Color.Transparent)
                                 .clickable { unplayedOnly = !unplayedOnly }
                                 .padding(horizontal = 12.dp, vertical = 10.dp),
                         ) {
                             Text(
                                 text = if (unplayedOnly) "Unplayed" else "All",
-                                style = if (unplayedOnly) PodType.cardTitle.copy(color = PodColors.GoldBright, fontSize = 12.sp) else PodType.cardSub.copy(fontSize = 12.sp),
+                                style = if (unplayedOnly) PodType.label.copy(color = PodColors.GoldBright, fontSize = 14.sp) else PodType.cardSub.copy(fontSize = 14.sp),
                             )
                         }
                     }

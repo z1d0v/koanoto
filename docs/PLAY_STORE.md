@@ -32,8 +32,9 @@ DESIGNED FOR DELIBERATE LISTENING
 • Inbox → Saved workflow: new releases from the shows you follow land quietly in Inbox. Swipe left to keep an episode in Saved, swipe right to dismiss, or long-press to triage several at once (always with Undo).
 
 KEY FEATURES
-• Focused Now Playing: pull down anywhere at the top to collapse, tap the show name to jump straight to that podcast, scroll smoothly into full-width Show Notes right below the controls, one-tap speed cycling (1× → 1.25× → 1.5×), smart pause rewind, optional spoken-word volume leveling, fade-out sleep timer, and one-tap Share with timestamp.
+• Focused Now Playing: fast-start streaming, pull down anywhere at the top to collapse, tap the show name to jump straight to that podcast, scroll smoothly into full-width Show Notes right below the controls, one-tap speed cycling (1× → 1.25× → 1.5×), smart pause rewind, optional spoken-word volume leveling, fade-out sleep timer, and one-tap Share with timestamp.
 • Rich Show Notes: clickable links, clean bullet lists, selectable text, and tappable timestamps that jump straight to that moment.
+• Quiet Subscriptions & Typo-Tolerant Search: mute shows in Subs to hide new episodes from Inbox without unfollowing, and search shows or episode archives even when words are misspelled.
 • Local Audio Sideloading: add MP3, M4A, M4B, OPUS, WAV, AAC, OGG, or FLAC files directly to Saved via Android Share / Open with Koanoto or Settings, with full speed, resume, and sleep-timer support.
 • Offline & Storage Control: resumable downloads, optional Wi-Fi auto-download for Saved episodes, auto-delete after finishing, and an in-app storage manager.
 • OLED Dark & Washi Light: pure #000000 OLED dark mode with champagne-gold accents, plus a warm Washi-paper light theme and System auto-switching.
