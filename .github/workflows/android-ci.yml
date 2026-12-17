@@ -47,27 +47,29 @@ jobs:
             echo "No signing secret configured (external fork); using default debug signing."
           fi
 
-      - name: Build R8-Optimized Release APK
+      - name: Build R8-Optimized Release APK & Play Bundle (AAB)
         env:
           KOANOTO_KEY_ALIAS: ${{ secrets.KOANOTO_KEY_ALIAS }}
           KOANOTO_KEYSTORE_PASSWORD: ${{ secrets.KOANOTO_KEYSTORE_PASSWORD }}
           KOANOTO_KEY_PASSWORD: ${{ secrets.KOANOTO_KEY_PASSWORD }}
-        run: ./gradlew :app:assembleRelease --stacktrace
+        run: ./gradlew :app:assembleRelease :app:bundleRelease --stacktrace
 
-      - name: Collect versioned APK, verify signature & SHA-256
+      - name: Collect versioned APK, AAB, verify signature & SHA-256
         run: |
           mkdir -p dist
           cp app/build/outputs/apk/release/koanoto-*.apk dist/
+          VERSION_APK=$(basename dist/koanoto-*.apk .apk)
+          cp app/build/outputs/bundle/release/app-release.aab "dist/${VERSION_APK}.aab"
           keytool -printcert -jarfile dist/koanoto-*.apk | grep -E "Owner:|SHA256:" || true
           (cd dist && sha256sum koanoto-*.apk > SHA256SUMS.txt)
           ls -lh dist/
           cat dist/SHA256SUMS.txt
           rm -f "$RUNNER_TEMP/koanoto-release.jks"
 
-      - name: Upload APK build artifact
+      - name: Upload APK & AAB build artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: koanoto-apk
+          name: koanoto-release-artifacts
           path: dist/*
           retention-days: 30
 

@@ -38,12 +38,12 @@ val koanotoSigning = loadKoanotoSigningProps()
 
 android {
     namespace = "com.koanoto.app"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.koanoto.app"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionCode = 10
         versionName = "0.9.1"
     }

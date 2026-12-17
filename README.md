@@ -83,7 +83,7 @@ adb install -r koanoto-v*.apk
 
 ### Build From Source
 
-Requires **JDK 17** and **Android SDK 35**:
+Requires **JDK 17** and **Android SDK 36**:
 
 ```bash
 # Run unit tests (RSS/Atom, rich show notes, deduplication, OPML, backup)
@@ -91,6 +91,9 @@ Requires **JDK 17** and **Android SDK 35**:
 
 # Build R8-minified release APK -> app/build/outputs/apk/release/koanoto-v0.9.1.apk
 ./gradlew :app:assembleRelease
+
+# Build Play Store App Bundle -> app/build/outputs/bundle/release/app-release.aab
+./gradlew :app:bundleRelease
 ```
 
 Optional release signing via environment variables (`KOANOTO_KEYSTORE_PATH`, `KOANOTO_KEYSTORE_PASSWORD`, `KOANOTO_KEY_ALIAS`, `KOANOTO_KEY_PASSWORD`).
@@ -99,6 +102,6 @@ Optional release signing via environment variables (`KOANOTO_KEYSTORE_PATH`, `KO
 
 ## Documentation & License
 
-- [Architecture](docs/ARCHITECTURE.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Third-Party Notices](NOTICE)
+- [Architecture](docs/ARCHITECTURE.md) · [Privacy Policy](PRIVACY.md) · [Play Store Guide](docs/PLAY_STORE.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Third-Party Notices](NOTICE)
 
 Copyright (c) 2026 **z1d0v**. Licensed under the [MIT License](LICENSE). Bundled `Inter` and `JetBrains Mono` typefaces are licensed under the SIL Open Font License 1.1 ([LICENSES/SIL-OFL-1.1.txt](LICENSES/SIL-OFL-1.1.txt)).
