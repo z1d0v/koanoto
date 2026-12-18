@@ -2,6 +2,11 @@
 
 All notable changes to **Koanoto (公案音)** are documented here.
 
+## [0.9.5] - 2026-12-18
+
+### Fixed
+- **Smooth playback clocks at 1.25× and 1.5×:** Replaced fixed 500 ms polling with a phase-locked next-second ticker on `PodcastPlayer` so elapsed time and time remaining advance at an even metronomic cadence (1000 ms at 1×, 800 ms at 1.25×, 667 ms at 1.5×) and flip together on the exact same tick in both Now Playing and the mini-player.
+
 ## [0.9.4] - 2026-12-18
 
 ### Changed

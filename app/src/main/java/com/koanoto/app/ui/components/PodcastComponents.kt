@@ -505,11 +505,14 @@ fun FloatingMiniPlayer(
     val ep = playback.episode ?: return
     val haptic = LocalHapticFeedback.current
     val hasProgress = playback.durationSec > 1.0
+    val totalSec = playback.durationSec.toLong().coerceAtLeast(0L)
+    val elapsedSec = playback.positionSec.toLong().coerceIn(0L, totalSec)
+    val remainingSec = (totalSec - elapsedSec).coerceAtLeast(0L)
     val progressFrac = if (hasProgress) {
         (playback.positionSec / playback.durationSec).toFloat().coerceIn(0f, 1f)
     } else 0f
     val remainingLabel = if (hasProgress) {
-        "-${formatClock((playback.durationSec - playback.positionSec).coerceAtLeast(0.0))}"
+        "-${formatClock(remainingSec.toDouble())}"
     } else ""
 
     Column(
@@ -1074,7 +1077,9 @@ fun EpisodeSeekBar(
     var dragging by remember { mutableStateOf(false) }
     var draftSec by remember { mutableDoubleStateOf(positionSec) }
     val shown = if (dragging) draftSec else positionSec.coerceIn(0.0, safeDur)
-    val remaining = (safeDur - shown).coerceAtLeast(0.0)
+    val totalSec = durationSec.toLong().coerceAtLeast(0L)
+    val elapsedSec = shown.toLong().coerceIn(0L, totalSec.coerceAtLeast(shown.toLong()))
+    val remainingSec = (totalSec - elapsedSec).coerceAtLeast(0L)
 
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Slider(
@@ -1099,8 +1104,8 @@ fun EpisodeSeekBar(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text(formatClock(shown), style = PodType.mono.copy(fontSize = 14.sp))
-            Text("-${formatClock(remaining)}", style = PodType.mono.copy(fontSize = 14.sp))
+            Text(formatClock(elapsedSec.toDouble()), style = PodType.mono.copy(fontSize = 14.sp))
+            Text("-${formatClock(remainingSec.toDouble())}", style = PodType.mono.copy(fontSize = 14.sp))
         }
     }
 }

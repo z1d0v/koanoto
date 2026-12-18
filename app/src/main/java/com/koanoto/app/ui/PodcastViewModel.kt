@@ -27,7 +27,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -137,7 +136,6 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
             restoreLastEpisodeOnColdStart()
         }
         healMissingArtworkOnStartup()
-        startTicker()
     }
 
     private fun restoreLastEpisodeOnColdStart() {
@@ -210,30 +208,12 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
             }
         }
 
+        player.onPeriodicSync = { st -> syncMediaService(st) }
+
         PodcastMediaService.onPlayPause = { togglePlayPause() }
         PodcastMediaService.onSkipBack = { skipBack() }
         PodcastMediaService.onSkipForward = { skipForward() }
         PodcastMediaService.onSeekToMs = { ms -> seekTo(ms / 1000.0) }
-    }
-
-    private fun startTicker() {
-        viewModelScope.launch {
-            var tickCount = 0
-            while (isActive) {
-                delay(500)
-                val pb = player.state.value
-                if (pb.active) {
-                    player.tick()
-                    tickCount++
-                    if (tickCount % 10 == 0 && pb.playing) {
-                        player.persistProgress()
-                    }
-                    if (tickCount % 2 == 0) {
-                        syncMediaService(player.state.value)
-                    }
-                }
-            }
-        }
     }
 
     fun reloadAll() {

@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -23,6 +24,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.io.File
 import kotlin.math.abs
+import kotlin.math.ceil
 
 enum class SleepTimerMode {
     OFF,
@@ -63,6 +65,7 @@ class PodcastPlayer(context: Context) {
 
     var onEpisodeCompleted: ((Episode) -> Unit)? = null
     var onProgressPersist: ((episodeId: Long, positionSec: Double, durationSec: Double) -> Unit)? = null
+    var onPeriodicSync: ((PlaybackState) -> Unit)? = null
 
     private var player: ExoPlayer? = null
     private var dynamicsProcessing: DynamicsProcessing? = null
@@ -73,6 +76,13 @@ class PodcastPlayer(context: Context) {
     private var activeSkipOutroSec: Int = 0
     private var sleepEndAtMs: Long = 0L
     private var completedGuardEpisodeId: Long = -1L
+    private var lastPersistElapsedMs: Long = 0L
+    private var lastMediaSyncElapsedMs: Long = 0L
+
+    private val tickRunnable = Runnable {
+        tickInternal()
+        rescheduleTicker()
+    }
 
     private fun runMain(block: () -> Unit) {
         if (Looper.myLooper() == Looper.getMainLooper()) block()
@@ -112,11 +122,15 @@ class PodcastPlayer(context: Context) {
                     override fun onIsPlayingChanged(isPlaying: Boolean) {
                         if (isPlaying) {
                             enforceDesiredSpeed(p)
+                            lastPersistElapsedMs = SystemClock.elapsedRealtime()
                         } else {
                             pausedAtMs = System.currentTimeMillis()
                             persistNow(p)
                         }
                         syncFromPlayer(p)
+                        onPeriodicSync?.invoke(_state.value)
+                        lastMediaSyncElapsedMs = SystemClock.elapsedRealtime()
+                        rescheduleTicker()
                     }
 
                     override fun onPlaybackStateChanged(playbackState: Int) {
@@ -128,6 +142,7 @@ class PodcastPlayer(context: Context) {
                             handleCompletion()
                         }
                         syncFromPlayer(p)
+                        rescheduleTicker()
                     }
 
                     override fun onPlayerError(error: PlaybackException) {
@@ -198,6 +213,9 @@ class PodcastPlayer(context: Context) {
             if (autoPlay) p.play() else p.pause()
             p.setPlaybackParameters(PlaybackParameters(clampedSpeed, 1.0f))
             applyVolumeLeveling(p, volumeLevelingEnabled)
+            lastPersistElapsedMs = SystemClock.elapsedRealtime()
+            lastMediaSyncElapsedMs = lastPersistElapsedMs
+            rescheduleTicker()
         }
     }
 
@@ -228,6 +246,7 @@ class PodcastPlayer(context: Context) {
                 p.play()
             }
             syncFromPlayer(p)
+            rescheduleTicker()
         }
     }
 
@@ -239,6 +258,7 @@ class PodcastPlayer(context: Context) {
                 pausedAtMs = System.currentTimeMillis()
                 persistNow(p)
                 syncFromPlayer(p)
+                rescheduleTicker()
             }
         }
     }
@@ -251,6 +271,7 @@ class PodcastPlayer(context: Context) {
             p.seekTo((clamped * 1000.0).toLong())
             _state.value = _state.value.copy(positionSec = clamped)
             persistNow(p)
+            rescheduleTicker()
         }
     }
 
@@ -272,6 +293,7 @@ class PodcastPlayer(context: Context) {
             desiredSpeed = clamped
             player?.setPlaybackParameters(PlaybackParameters(clamped, 1.0f))
             _state.value = _state.value.copy(speed = clamped)
+            rescheduleTicker()
         }
     }
 
@@ -291,6 +313,7 @@ class PodcastPlayer(context: Context) {
                 _state.value = _state.value.copy(
                     sleepTimer = SleepTimerState(SleepTimerMode.DURATION, minutes * 60)
                 )
+                rescheduleTicker()
             }
         }
     }
@@ -299,6 +322,7 @@ class PodcastPlayer(context: Context) {
         runMain {
             sleepEndAtMs = 0L
             _state.value = _state.value.copy(sleepTimer = SleepTimerState(SleepTimerMode.END_OF_EPISODE, 0))
+            rescheduleTicker()
         }
     }
 
@@ -307,56 +331,88 @@ class PodcastPlayer(context: Context) {
             sleepEndAtMs = 0L
             player?.volume = 1.0f
             _state.value = _state.value.copy(sleepTimer = SleepTimerState())
+            rescheduleTicker()
         }
     }
 
-    fun tick() {
-        runMain {
-            val p = player ?: return@runMain
-            val cur = _state.value
-            val ep = cur.episode ?: return@runMain
+    private fun rescheduleTicker() {
+        mainHandler.removeCallbacks(tickRunnable)
+        val p = player ?: return
+        val cur = _state.value
+        if (!cur.active) return
 
-            val posSec = p.currentPosition.coerceAtLeast(0L) / 1000.0
-            val durMs = p.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: 0L
-            val durSec = if (durMs > 0L) durMs / 1000.0 else cur.durationSec
+        val sleepActive = cur.sleepTimer.mode == SleepTimerMode.DURATION && sleepEndAtMs > 0L
+        if (!p.isPlaying && !sleepActive) return
 
-            val updated = cur.copy(
-                positionSec = posSec,
-                durationSec = durSec,
-                playing = p.isPlaying,
-                buffering = p.playbackState == Player.STATE_BUFFERING,
-            )
-            _state.value = updated
-
-            // Outro auto-skip check
-            if (p.isPlaying && activeSkipOutroSec > 0 && durSec > activeSkipOutroSec + 15.0) {
-                if (posSec >= durSec - activeSkipOutroSec) {
-                    handleCompletion()
-                    return@runMain
-                }
+        var delayMs = if (p.isPlaying) {
+            computeNextTickDelayMs(p.currentPosition, desiredSpeed)
+        } else {
+            1_000L
+        }
+        if (sleepActive) {
+            val remMs = (sleepEndAtMs - System.currentTimeMillis()).coerceAtLeast(0L)
+            if (remMs <= 12_000L) {
+                delayMs = minOf(delayMs, 200L)
             }
+        }
+        mainHandler.postDelayed(tickRunnable, delayMs)
+    }
 
-            // Sleep timer check
-            when (updated.sleepTimer.mode) {
-                SleepTimerMode.DURATION -> {
-                    val remMs = (sleepEndAtMs - System.currentTimeMillis()).coerceAtLeast(0L)
-                    val remSec = ((remMs + 999L) / 1000L).toInt()
-                    if (remMs <= 0L) {
-                        p.pause()
-                        p.volume = 1.0f
-                        cancelSleepTimer()
-                    } else {
-                        // Smooth 10-second fade-out
-                        if (remMs <= 10_000L && p.isPlaying) {
-                            p.volume = (remMs / 10_000f).coerceIn(0.05f, 1.0f)
-                        }
-                        _state.value = _state.value.copy(
-                            sleepTimer = SleepTimerState(SleepTimerMode.DURATION, remSec)
-                        )
+    private fun tickInternal() {
+        val p = player ?: return
+        val cur = _state.value
+        if (!cur.active) return
+
+        val posSec = p.currentPosition.coerceAtLeast(0L) / 1000.0
+        val durMs = p.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: 0L
+        val durSec = if (durMs > 0L) durMs / 1000.0 else cur.durationSec
+
+        val updated = cur.copy(
+            positionSec = posSec,
+            durationSec = durSec,
+            playing = p.isPlaying,
+            buffering = p.playbackState == Player.STATE_BUFFERING,
+        )
+        _state.value = updated
+
+        val nowElapsed = SystemClock.elapsedRealtime()
+        if (p.isPlaying && nowElapsed - lastPersistElapsedMs >= 5_000L) {
+            persistNow(p)
+            lastPersistElapsedMs = nowElapsed
+        }
+        if (nowElapsed - lastMediaSyncElapsedMs >= 4_000L) {
+            onPeriodicSync?.invoke(updated)
+            lastMediaSyncElapsedMs = nowElapsed
+        }
+
+        // Outro auto-skip check
+        if (p.isPlaying && activeSkipOutroSec > 0 && durSec > activeSkipOutroSec + 15.0) {
+            if (posSec >= durSec - activeSkipOutroSec) {
+                handleCompletion()
+                return
+            }
+        }
+
+        // Sleep timer check
+        when (updated.sleepTimer.mode) {
+            SleepTimerMode.DURATION -> {
+                val remMs = (sleepEndAtMs - System.currentTimeMillis()).coerceAtLeast(0L)
+                val remSec = ((remMs + 999L) / 1000L).toInt()
+                if (remMs <= 0L) {
+                    p.pause()
+                    p.volume = 1.0f
+                    cancelSleepTimer()
+                } else {
+                    // Smooth 10-second fade-out
+                    if (remMs <= 10_000L && p.isPlaying) {
+                        p.volume = (remMs / 10_000f).coerceIn(0.05f, 1.0f)
                     }
+                    _state.value = _state.value.copy(
+                        sleepTimer = SleepTimerState(SleepTimerMode.DURATION, remSec)
+                    )
                 }
-                else -> Unit
             }
+            else -> Unit
         }
     }
 
@@ -368,6 +424,7 @@ class PodcastPlayer(context: Context) {
 
     fun release() {
         runMain {
+            mainHandler.removeCallbacks(tickRunnable)
             releaseDynamics()
             player?.release()
             player = null
@@ -485,6 +542,22 @@ class PodcastPlayer(context: Context) {
             pausedDurationMs >= 600_000L -> 5_000L
             pausedDurationMs >= 60_000L -> 2_000L
             else -> 0L
+        }
+
+        /**
+         * Phase-locks UI clock ticks to the next whole media second at any playback speed so
+         * 1x (1000ms), 1.25x (800ms), and 1.5x (667ms) advance with a steady metronomic cadence.
+         */
+        fun computeNextTickDelayMs(
+            positionMs: Long,
+            speed: Float,
+            cushionMs: Long = 24L,
+        ): Long {
+            val safeSpeed = speed.coerceIn(0.5f, 3.0f)
+            val remainderMs = positionMs.coerceAtLeast(0L) % 1000L
+            val mediaMsToNextSecond = 1000L - remainderMs
+            val wallMs = ceil(mediaMsToNextSecond / safeSpeed.toDouble()).toLong() + cushionMs
+            return wallMs.coerceIn(20L, 1_050L)
         }
     }
 }

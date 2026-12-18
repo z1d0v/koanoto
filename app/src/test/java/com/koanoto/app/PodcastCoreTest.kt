@@ -323,4 +323,28 @@ class PodcastCoreTest {
             )
         }
     }
+
+    @Test
+    fun phaseLockedClockTicksSteadilyAtAllSpeeds() {
+        for ((speed, expectedWallMs) in listOf(1.0f to 1000L, 1.25f to 800L, 1.5f to 667L)) {
+            var posMs = 0L
+            // First tick locks onto the boundary + cushion; subsequent ticks must be metronomic and advance exactly +1 media sec.
+            val firstDelay = PodcastPlayer.computeNextTickDelayMs(posMs, speed)
+            posMs += (firstDelay * speed).toLong()
+            var prevSec = posMs / 1000L
+            assertEquals("Initial lock at ${speed}x", 1L, prevSec)
+
+            repeat(20) { step ->
+                val delayMs = PodcastPlayer.computeNextTickDelayMs(posMs, speed)
+                assertTrue(
+                    "Tick $step at ${speed}x expected ~$expectedWallMs ms but got $delayMs ms",
+                    kotlin.math.abs(delayMs - expectedWallMs) <= 2L,
+                )
+                posMs += (delayMs * speed).toLong()
+                val curSec = posMs / 1000L
+                assertEquals("Must advance exactly 1 media second per tick at ${speed}x", prevSec + 1L, curSec)
+                prevSec = curSec
+            }
+        }
+    }
 }
