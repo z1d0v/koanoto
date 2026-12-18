@@ -151,21 +151,6 @@ class PodcastRepository(
         paths.forEach { downloader.deleteFile(it) }
     }
 
-    suspend fun ensureExternalChapters(episode: Episode): List<Chapter> = withContext(Dispatchers.IO) {
-        if (episode.chapters.isNotEmpty()) return@withContext episode.chapters
-        val url = episode.chaptersUrl ?: return@withContext emptyList()
-        val fetched = directory.fetchChaptersJson(url)
-        if (fetched.isNotEmpty()) {
-            db.updateChapters(episode.id, fetched)
-        }
-        fetched
-    }
-
-    suspend fun fetchTranscript(episode: Episode): List<TranscriptCue> = withContext(Dispatchers.IO) {
-        val url = episode.transcriptUrl ?: return@withContext emptyList()
-        directory.fetchTranscript(url)
-    }
-
     suspend fun downloadEpisode(episode: Episode): Episode = withContext(Dispatchers.IO) {
         val (path, size) = downloader.downloadEpisode(episode)
         db.updateLocalFile(episode.id, path, size)

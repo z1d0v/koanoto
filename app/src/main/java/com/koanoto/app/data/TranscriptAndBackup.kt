@@ -1,6 +1,5 @@
 package com.koanoto.app.data
 
-import com.koanoto.app.model.Episode
 import com.koanoto.app.model.EpisodeState
 import org.json.JSONArray
 import org.json.JSONObject

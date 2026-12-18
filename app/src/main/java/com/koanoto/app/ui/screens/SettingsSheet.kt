@@ -24,6 +24,7 @@ import com.koanoto.app.model.nextSpeedStep
 import com.koanoto.app.theme.PodColors
 import com.koanoto.app.theme.PodType
 import com.koanoto.app.ui.PodcastViewModel
+import com.koanoto.app.ui.components.podSwitchColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -65,77 +66,21 @@ fun SettingsSheet(
                 Text("Koanoto", style = PodType.pageTitle.copy(fontSize = 24.sp))
             }
 
-            // Appearance selector: System / Dark (OLED) / Light (Washi paper)
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Appearance", style = PodType.kicker)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(PodColors.SurfaceElev)
-                        .border(1.dp, PodColors.Border, RoundedCornerShape(14.dp))
-                        .padding(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    ThemeMode.entries.forEach { mode ->
-                        val active = settings.themeMode == mode
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(if (active) PodColors.Gold else PodColors.SurfaceElev)
-                                .clickable { vm.updateSettings { it.copy(themeMode = mode) } }
-                                .padding(vertical = 9.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = mode.label,
-                                style = PodType.label.copy(
-                                    fontSize = 13.sp,
-                                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                                    color = if (active) PodColors.OnGold else PodColors.Muted,
-                                ),
-                            )
-                        }
-                    }
-                }
-            }
+            SegmentedSettingSelector(
+                title = "Appearance",
+                options = ThemeMode.entries,
+                selected = settings.themeMode,
+                label = { it.label },
+                onSelect = { mode -> vm.updateSettings { it.copy(themeMode = mode) } },
+            )
 
-            // Episode artwork selector: Episode art vs Podcast cover
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Episode artwork", style = PodType.kicker)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(PodColors.SurfaceElev)
-                        .border(1.dp, PodColors.Border, RoundedCornerShape(14.dp))
-                        .padding(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    ArtworkPreference.entries.forEach { pref ->
-                        val active = settings.artworkPreference == pref
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(if (active) PodColors.Gold else PodColors.SurfaceElev)
-                                .clickable { vm.updateSettings { it.copy(artworkPreference = pref) } }
-                                .padding(vertical = 9.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = pref.label,
-                                style = PodType.label.copy(
-                                    fontSize = 13.sp,
-                                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                                    color = if (active) PodColors.OnGold else PodColors.Muted,
-                                ),
-                            )
-                        }
-                    }
-                }
-            }
+            SegmentedSettingSelector(
+                title = "Episode artwork",
+                options = ArtworkPreference.entries,
+                selected = settings.artworkPreference,
+                label = { it.label },
+                onSelect = { pref -> vm.updateSettings { it.copy(artworkPreference = pref) } },
+            )
 
             SettingSwitchRow(
                 title = "Match background to cover",
@@ -423,13 +368,52 @@ private fun SettingSwitchRow(
         Switch(
             checked = checked,
             onCheckedChange = onChange,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = PodColors.OnGold,
-                checkedTrackColor = PodColors.Gold,
-                uncheckedThumbColor = PodColors.Muted,
-                uncheckedTrackColor = PodColors.SurfaceElev,
-            ),
+            colors = podSwitchColors(),
         )
+    }
+}
+
+@Composable
+private fun <T> SegmentedSettingSelector(
+    title: String,
+    options: List<T>,
+    selected: T,
+    label: (T) -> String,
+    onSelect: (T) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(title, style = PodType.kicker)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(PodColors.SurfaceElev)
+                .border(1.dp, PodColors.Border, RoundedCornerShape(14.dp))
+                .padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            options.forEach { option ->
+                val active = selected == option
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (active) PodColors.Gold else PodColors.SurfaceElev)
+                        .clickable { onSelect(option) }
+                        .padding(vertical = 9.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = label(option),
+                        style = PodType.label.copy(
+                            fontSize = 13.sp,
+                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                            color = if (active) PodColors.OnGold else PodColors.Muted,
+                        ),
+                    )
+                }
+            }
+        }
     }
 }
 

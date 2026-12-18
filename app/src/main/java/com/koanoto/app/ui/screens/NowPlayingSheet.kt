@@ -135,7 +135,8 @@ fun NowPlayingSheet(
     ) {
         val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-        val safeViewportHeight = (maxHeight - statusBarTop - navBarBottom).coerceAtLeast(480.dp)
+        // Fill the entire visible screen below the status bar so the Show Notes divider stays offscreen until scrolled
+        val fullViewportHeight = (maxHeight - statusBarTop).coerceAtLeast(520.dp)
 
         Column(
             modifier = Modifier
@@ -148,8 +149,8 @@ fun NowPlayingSheet(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = safeViewportHeight)
-                    .padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 44.dp),
+                    .heightIn(min = fullViewportHeight)
+                    .padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = navBarBottom + 48.dp),
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
                 // Minimal top bar: Collapse left, Handle center, Share & Sleep right
@@ -223,7 +224,7 @@ fun NowPlayingSheet(
                 ) {
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth(0.82f)
+                            .fillMaxWidth(0.78f)
                             .aspectRatio(1f)
                             .clip(cardShape)
                             .background(PodColors.Surface),
@@ -320,40 +321,17 @@ fun NowPlayingSheet(
                         onSeek = { vm.seekTo(it) },
                     )
 
-                    // Sculptural Frameless Transport Controls: fixed-size speed pill left, dead-center transport, Save toggle right
-                    Box(
+                    // Centered symmetrical transport controls with speed directly beneath Play/Pause
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 4.dp),
+                            .padding(top = 2.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.CenterStart)
-                                .width(64.dp)
-                                .height(44.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .clickable {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    vm.cyclePlaybackSpeed()
-                                },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = formatSpeed(pb.speed),
-                                maxLines = 1,
-                                softWrap = false,
-                                style = PodType.mono.copy(
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = PodColors.IvorySoft,
-                                ),
-                            )
-                        }
-
                         Row(
-                            modifier = Modifier.align(Alignment.Center),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(28.dp),
                         ) {
                             SkipCircleButton(isForward = false) {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -362,7 +340,7 @@ fun NowPlayingSheet(
 
                             Box(
                                 modifier = Modifier
-                                    .size(78.dp)
+                                    .size(70.dp)
                                     .clip(CircleShape)
                                     .background(PodColors.GoldWash)
                                     .border(1.5.dp, PodColors.GoldBright, CircleShape)
@@ -377,7 +355,7 @@ fun NowPlayingSheet(
                                     contentDescription = if (pb.playing) "Pause" else "Play",
                                     tint = PodColors.GoldBright,
                                     modifier = Modifier
-                                        .size(42.dp)
+                                        .size(38.dp)
                                         .offset(x = if (pb.playing) 0.dp else 2.dp),
                                 )
                             }
@@ -386,6 +364,29 @@ fun NowPlayingSheet(
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 vm.skipForward()
                             }
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .width(68.dp)
+                                .height(38.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    vm.cyclePlaybackSpeed()
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = formatSpeed(pb.speed),
+                                maxLines = 1,
+                                softWrap = false,
+                                style = PodType.mono.copy(
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = PodColors.IvorySoft,
+                                ),
+                            )
                         }
                     }
                 }
@@ -491,7 +492,7 @@ private fun SkipCircleButton(
 ) {
     Box(
         modifier = Modifier
-            .size(56.dp)
+            .size(54.dp)
             .clip(CircleShape)
             .clickable { onClick() },
         contentAlignment = Alignment.Center,
@@ -500,7 +501,7 @@ private fun SkipCircleButton(
             imageVector = if (isForward) Icons.Rounded.FastForward else Icons.Rounded.FastRewind,
             contentDescription = if (isForward) "Skip forward" else "Skip back",
             tint = PodColors.Ivory,
-            modifier = Modifier.size(36.dp),
+            modifier = Modifier.size(34.dp),
         )
     }
 }

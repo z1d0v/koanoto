@@ -72,75 +72,73 @@ class MainActivity : ComponentActivity() {
     private val importOpmlLauncher = registerForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
-        if (uri != null) {
-            runCatching {
-                contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-            }.onSuccess { xml ->
-                if (!xml.isNullOrBlank()) vm.importOpml(xml)
-                else vm.showToast("Empty OPML file")
-            }.onFailure {
-                vm.showToast("Could not read OPML file")
-            }
+        readTextFromUri(uri, emptyMessage = "Empty OPML file", errorMessage = "Could not read OPML file") {
+            vm.importOpml(it)
         }
     }
 
     private val exportOpmlLauncher = registerForActivityResult(
         ActivityResultContracts.CreateDocument("text/x-opml")
     ) { uri ->
-        if (uri != null) {
-            runCatching {
-                val xml = vm.exportOpmlXml()
-                contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(xml) }
-            }.onSuccess {
-                vm.showToast("OPML exported")
-            }.onFailure {
-                vm.showToast("Could not export OPML")
-            }
+        writeTextToUri(uri, successMessage = "OPML exported", errorMessage = "Could not export OPML") {
+            vm.exportOpmlXml()
         }
     }
 
     private val exportBackupLauncher = registerForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
     ) { uri ->
-        if (uri != null) {
-            runCatching {
-                val json = vm.exportBackupJson()
-                contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(json) }
-            }.onSuccess {
-                vm.showToast("Backup saved")
-            }.onFailure {
-                vm.showToast("Could not save backup")
-            }
+        writeTextToUri(uri, successMessage = "Backup saved", errorMessage = "Could not save backup") {
+            vm.exportBackupJson()
         }
     }
 
     private val importBackupLauncher = registerForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
-        if (uri != null) {
-            runCatching {
-                contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-            }.onSuccess { json ->
-                if (!json.isNullOrBlank()) vm.importBackupJson(json)
-                else vm.showToast("Empty backup file")
-            }.onFailure {
-                vm.showToast("Could not read backup file")
-            }
+        readTextFromUri(uri, emptyMessage = "Empty backup file", errorMessage = "Could not read backup file") {
+            vm.importBackupJson(it)
         }
     }
 
     private val exportLogLauncher = registerForActivityResult(
         ActivityResultContracts.CreateDocument("text/plain")
     ) { uri ->
-        if (uri != null) {
-            runCatching {
-                val log = vm.exportDebugLog()
-                contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(log) }
-            }.onSuccess {
-                vm.showToast("Debug log exported")
-            }.onFailure {
-                vm.showToast("Could not export log")
-            }
+        writeTextToUri(uri, successMessage = "Debug log exported", errorMessage = "Could not export log") {
+            vm.exportDebugLog()
+        }
+    }
+
+    private fun readTextFromUri(
+        uri: android.net.Uri?,
+        emptyMessage: String,
+        errorMessage: String,
+        onLoaded: (String) -> Unit,
+    ) {
+        if (uri == null) return
+        runCatching {
+            contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+        }.onSuccess { text ->
+            if (!text.isNullOrBlank()) onLoaded(text) else vm.showToast(emptyMessage)
+        }.onFailure {
+            vm.showToast(errorMessage)
+        }
+    }
+
+    private fun writeTextToUri(
+        uri: android.net.Uri?,
+        successMessage: String,
+        errorMessage: String,
+        produce: () -> String,
+    ) {
+        if (uri == null) return
+        runCatching {
+            val content = produce()
+            contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(content) }
+        }.onSuccess {
+            vm.showToast(successMessage)
+        }.onFailure {
+            vm.showToast(errorMessage)
         }
     }
 
@@ -340,7 +338,8 @@ private fun KoanotoRoot(
     ) {
         val screenHeightPx = constraints.maxHeight.toFloat().coerceAtLeast(1f)
 
-        // Layer 1: 4-tab app + Floating Mini-Player + Bottom Bar (imePadding keeps search results scrollable above keyboard)
+        // Layer 1: 4-tab app + Full-Width Mini-Player + Bottom Bar (hide chrome while soft keyboard is open)
+        val isImeVisible = WindowInsets.ime.getBottom(density) > 0
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -362,30 +361,32 @@ private fun KoanotoRoot(
                 }
             }
 
-            val settings by vm.settings.collectAsState()
-            FloatingMiniPlayer(
-                playback = playback,
-                artworkPreference = settings.artworkPreference,
-                onExpand = { vm.expandPlayer() },
-                onTogglePlay = { vm.togglePlayPause() },
-                onPullUpStart = {
-                    isDraggingSheet = true
-                    sheetDragOrigin = 1
-                    scope.launch { sheetProgress.stop() }
-                },
-                onPullUpDelta = { dyPx ->
-                    scope.launch {
-                        val next = (sheetProgress.value + dyPx / screenHeightPx).coerceIn(-0.12f, 1.05f)
-                        sheetProgress.snapTo(next)
-                    }
-                },
-                onPullUpEnd = { vy -> settleSheet(vy) },
-            )
+            if (!isImeVisible) {
+                val settings by vm.settings.collectAsState()
+                FloatingMiniPlayer(
+                    playback = playback,
+                    artworkPreference = settings.artworkPreference,
+                    onExpand = { vm.expandPlayer() },
+                    onTogglePlay = { vm.togglePlayPause() },
+                    onPullUpStart = {
+                        isDraggingSheet = true
+                        sheetDragOrigin = 1
+                        scope.launch { sheetProgress.stop() }
+                    },
+                    onPullUpDelta = { dyPx ->
+                        scope.launch {
+                            val next = (sheetProgress.value + dyPx / screenHeightPx).coerceIn(-0.12f, 1.05f)
+                            sheetProgress.snapTo(next)
+                        }
+                    },
+                    onPullUpEnd = { vy -> settleSheet(vy) },
+                )
 
-            BottomDockBar(
-                activeTab = activeTab,
-                onSelect = { vm.selectTab(it) },
-            )
+                BottomDockBar(
+                    activeTab = activeTab,
+                    onSelect = { vm.selectTab(it) },
+                )
+            }
         }
 
         // Layer 2: Full-Screen Capstan Direct-Manipulation Now Playing Sheet

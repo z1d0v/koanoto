@@ -14,14 +14,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowDownward
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.SwapVert
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -29,26 +26,23 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
 import com.koanoto.app.model.Episode
-import com.koanoto.app.model.QueueEntry
-import com.koanoto.app.model.SavedSortOrder
-import com.koanoto.app.model.formatDurationShort
-import com.koanoto.app.model.formatSpeed
+import com.koanoto.app.model.EpisodeState
 import com.koanoto.app.theme.PodColors
 import com.koanoto.app.theme.PodType
 import com.koanoto.app.ui.PodcastViewModel
-import com.koanoto.app.ui.components.BrandMark
+import com.koanoto.app.ui.components.ArtworkThumbnail
 import com.koanoto.app.ui.components.EpisodeNotesSheet
 import com.koanoto.app.ui.components.EpisodeStatusIndicator
 import com.koanoto.app.ui.components.HarmonicEqBars
+import com.koanoto.app.ui.components.SelectionCheckOverlay
+import com.koanoto.app.ui.components.SortOrderButton
+import com.koanoto.app.ui.components.TabHeader
 import com.koanoto.app.ui.components.TactileSwipeRow
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -62,17 +56,8 @@ fun QueueScreen(vm: PodcastViewModel) {
     val haptic = LocalHapticFeedback.current
 
     val sortedQueue = remember(queue, settings.savedSortOrder) {
-        when (settings.savedSortOrder) {
-            SavedSortOrder.LAST_SAVED -> queue.sortedByDescending { it.queueId }
-            SavedSortOrder.PUBLISHED -> queue.sortedWith(
-                compareByDescending<QueueEntry> { it.episode.publishedAt }.thenByDescending { it.queueId }
-            )
-        }
+        settings.savedSortOrder.sort(queue)
     }
-
-    val effectiveSpeed = if (playback.active) playback.speed else settings.defaultSpeed
-    val rawRemainingSec = queue.sumOf { it.episode.remainingSec }
-    val adjustedRemainingSec = if (effectiveSpeed > 0.1f) rawRemainingSec / effectiveSpeed else rawRemainingSec
 
     var notesEpisode by remember { mutableStateOf<Episode?>(null) }
     var selectedIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
@@ -189,47 +174,12 @@ fun QueueScreen(vm: PodcastViewModel) {
                 }
             }
         } else {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp)
-                    .padding(top = 12.dp, bottom = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Saved", style = PodType.pageTitle)
-                    if (queue.isNotEmpty()) {
-                        val dur = formatDurationShort(adjustedRemainingSec).ifBlank { "0m" }
-                        Text(
-                            text = "${queue.size} saved · $dur at ${formatSpeed(effectiveSpeed)}",
-                            style = PodType.cardSub.copy(color = PodColors.Gold, fontSize = 13.sp),
-                        )
-                    }
-                }
+            TabHeader("Saved") {
                 if (queue.isNotEmpty()) {
-                    Row(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                vm.updateSettings { it.copy(savedSortOrder = it.savedSortOrder.next()) }
-                            }
-                            .padding(horizontal = 8.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.SwapVert,
-                            contentDescription = "Sort order",
-                            tint = PodColors.Gold,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Text(
-                            text = settings.savedSortOrder.label,
-                            style = PodType.label.copy(color = PodColors.GoldBright, fontSize = 14.sp),
-                        )
-                    }
+                    SortOrderButton(
+                        label = settings.savedSortOrder.label,
+                        onClick = { vm.updateSettings { it.copy(savedSortOrder = it.savedSortOrder.next()) } },
+                    )
                 }
             }
         }
@@ -297,153 +247,109 @@ fun QueueScreen(vm: PodcastViewModel) {
                             onSwipeRight = { vm.swipeQueueRemove(ep) },
                             onSwipeLeft = { vm.toggleDownload(ep) },
                         ) {
-                            Column(
+                            Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .background(PodColors.Black),
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .background(if (isSelected || isCurrent) PodColors.GoldWash else PodColors.Black)
-                                        .combinedClickable(
-                                            onClick = {
-                                                if (selectionMode) {
-                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                    selectedIds = if (isSelected) selectedIds - ep.id else selectedIds + ep.id
-                                                } else {
-                                                    notesEpisode = ep
-                                                }
-                                            },
-                                            onLongClick = {
-                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    .background(if (isSelected || isCurrent) PodColors.GoldWash else PodColors.Black)
+                                    .combinedClickable(
+                                        onClick = {
+                                            if (selectionMode) {
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                 selectedIds = if (isSelected) selectedIds - ep.id else selectedIds + ep.id
-                                            },
-                                        )
-                                        .padding(horizontal = 20.dp, vertical = 12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                ) {
-                                    val artUrl = ep.artworkFor(settings.artworkPreference)
-                                    Box(
-                                        modifier = Modifier
-                                            .size(58.dp)
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(PodColors.SurfaceElev)
-                                            .border(
-                                                if (isSelected || isCurrent) 1.4.dp else 0.75.dp,
-                                                if (isSelected || isCurrent) PodColors.GoldBright else PodColors.Border,
-                                                RoundedCornerShape(12.dp),
-                                            ),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        if (artUrl.isNotBlank()) {
-                                            AsyncImage(
-                                                model = artUrl,
-                                                contentDescription = ep.title,
-                                                contentScale = ContentScale.Crop,
-                                                modifier = Modifier.fillMaxSize(),
-                                            )
-                                        } else {
-                                            BrandMark(size = 24.dp)
-                                        }
-                                        if (selectionMode) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .fillMaxSize()
-                                                    .background(Color.Black.copy(alpha = if (isSelected) 0.48f else 0.24f)),
-                                                contentAlignment = Alignment.Center,
-                                            ) {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .size(22.dp)
-                                                        .clip(CircleShape)
-                                                        .background(if (isSelected) PodColors.Gold else Color.Black.copy(alpha = 0.45f))
-                                                        .border(
-                                                            1.5.dp,
-                                                            if (isSelected) PodColors.GoldBright else Color.White.copy(alpha = 0.8f),
-                                                            CircleShape,
-                                                        ),
-                                                    contentAlignment = Alignment.Center,
-                                                ) {
-                                                    if (isSelected) {
-                                                        Icon(
-                                                            imageVector = Icons.Rounded.Check,
-                                                            contentDescription = "Selected",
-                                                            tint = PodColors.OnGold,
-                                                            modifier = Modifier.size(14.dp),
-                                                        )
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-
-                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                        ) {
-                                            if (isCurrent) {
-                                                HarmonicEqBars(playing = playback.playing, height = 10.dp)
                                             } else {
-                                                EpisodeStatusIndicator(state = ep.state)
+                                                notesEpisode = ep
                                             }
+                                        },
+                                        onLongClick = {
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            selectedIds = if (isSelected) selectedIds - ep.id else selectedIds + ep.id
+                                        },
+                                    )
+                                    .padding(horizontal = 20.dp, vertical = 13.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            ) {
+                                ArtworkThumbnail(
+                                    url = ep.artworkFor(settings.artworkPreference),
+                                    contentDescription = ep.title,
+                                    size = 62.dp,
+                                    cornerRadius = 14.dp,
+                                    fallbackMarkSize = 26.dp,
+                                    borderColor = if (isSelected || isCurrent) PodColors.GoldBright else PodColors.Border,
+                                    borderWidth = if (isSelected || isCurrent) 1.5.dp else 0.75.dp,
+                                ) {
+                                    if (selectionMode) SelectionCheckOverlay(selected = isSelected)
+                                }
+
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text(
+                                        text = ep.title,
+                                        style = PodType.cardTitle.copy(
+                                            fontSize = 15.sp,
+                                            lineHeight = 20.sp,
+                                            color = if (isCurrent) PodColors.GoldBright else PodColors.Ivory,
+                                        ),
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    if (ep.showTitle.isNotBlank()) {
+                                        Text(
+                                            text = ep.showTitle,
+                                            style = PodType.cardSub,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        if (isCurrent) {
+                                            HarmonicEqBars(playing = playback.playing, height = 10.dp)
+                                        } else {
+                                            EpisodeStatusIndicator(state = ep.state)
+                                        }
+                                        val meta = ep.formatMetaLine()
+                                        if (meta.isNotBlank()) {
                                             Text(
-                                                text = ep.title,
-                                                style = PodType.cardTitle.copy(
-                                                    fontSize = 15.sp,
-                                                    color = if (isCurrent) PodColors.GoldBright else PodColors.Ivory,
+                                                text = meta,
+                                                style = PodType.cardSub.copy(
+                                                    fontSize = 13.sp,
+                                                    color = if (isCurrent) PodColors.Gold else PodColors.Muted,
                                                 ),
                                                 maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
                                             )
                                         }
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                        ) {
-                                            val sub = listOf(ep.showTitle, formatDurationShort(ep.remainingSec))
-                                                .filter { it.isNotBlank() }
-                                                .joinToString(" · ")
+                                        if (dlFrac != null) {
                                             Text(
-                                                text = sub,
-                                                style = PodType.cardSub,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                                modifier = Modifier.weight(1f, fill = false),
+                                                text = "${(dlFrac * 100).toInt()}%",
+                                                style = PodType.monoGold,
                                             )
-                                            if (dlFrac != null) {
-                                                Text(
-                                                    text = "${(dlFrac * 100).toInt()}%",
-                                                    style = PodType.monoGold,
-                                                )
-                                            } else if (ep.isDownloaded) {
-                                                Icon(
-                                                    imageVector = Icons.Rounded.DownloadDone,
-                                                    contentDescription = "Downloaded",
-                                                    tint = PodColors.Green,
-                                                    modifier = Modifier.size(13.dp),
-                                                )
-                                            }
+                                        } else if (ep.isDownloaded) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.DownloadDone,
+                                                contentDescription = "Downloaded",
+                                                tint = PodColors.Green,
+                                                modifier = Modifier.size(13.dp),
+                                            )
                                         }
                                     }
+                                }
 
-                                    if (!selectionMode) {
-                                        IconButton(
-                                            onClick = {
-                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                if (isCurrent) vm.togglePlayPause() else vm.playEpisode(ep, expand = true)
-                                            },
-                                            modifier = Modifier.size(46.dp),
-                                        ) {
-                                            Icon(
-                                                imageVector = if (isCurrentPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                                contentDescription = if (isCurrentPlaying) "Pause" else "Play",
-                                                tint = PodColors.GoldBright,
-                                                modifier = Modifier.size(29.dp),
-                                            )
-                                        }
+                                if (!selectionMode) {
+                                    IconButton(
+                                        onClick = {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            if (isCurrent) vm.togglePlayPause() else vm.playEpisode(ep, expand = true)
+                                        },
+                                        modifier = Modifier.size(46.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = if (isCurrentPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                            contentDescription = if (isCurrentPlaying) "Pause" else "Play",
+                                            tint = PodColors.GoldBright,
+                                            modifier = Modifier.size(29.dp),
+                                        )
                                     }
                                 }
                             }
@@ -468,25 +374,13 @@ fun QueueScreen(vm: PodcastViewModel) {
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            val recentArt = ep.artworkFor(settings.artworkPreference)
-                            Box(
-                                modifier = Modifier
-                                    .size(52.dp)
-                                    .clip(RoundedCornerShape(11.dp))
-                                    .background(PodColors.SurfaceElev),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                if (recentArt.isNotBlank()) {
-                                    AsyncImage(
-                                        model = recentArt,
-                                        contentDescription = ep.title,
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier.fillMaxSize(),
-                                    )
-                                } else {
-                                    BrandMark(size = 18.dp)
-                                }
-                            }
+                            ArtworkThumbnail(
+                                url = ep.artworkFor(settings.artworkPreference),
+                                contentDescription = ep.title,
+                                size = 52.dp,
+                                cornerRadius = 11.dp,
+                                fallbackMarkSize = 18.dp,
+                            )
                             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,

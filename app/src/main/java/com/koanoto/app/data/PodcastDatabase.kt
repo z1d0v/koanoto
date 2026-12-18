@@ -128,46 +128,37 @@ class PodcastDatabase(context: Context) : SQLiteOpenHelper(
 
     // ---- Shows ----
 
-    fun getAllShows(): List<PodcastShow> {
-        val db = readableDatabase
-        val sql = """
+    private fun baseShowSelect(where: String = "", orderBy: String = ""): String = buildString {
+        append(
+            """
             SELECT s.*,
                    (SELECT COUNT(*) FROM episodes e WHERE e.show_id = s.id AND e.state IN (0, 1)) AS unplayed_count,
                    (SELECT COALESCE(MAX(e.published_at), 0) FROM episodes e WHERE e.show_id = s.id) AS latest_ep_at
             FROM shows s
-            WHERE s.is_subscribed = 1
-            ORDER BY s.id DESC
-        """.trimIndent()
-        return db.rawQuery(sql, null).use { c ->
-            buildList {
-                while (c.moveToNext()) add(cursorToShow(c))
-            }
+            """.trimIndent()
+        )
+        if (where.isNotBlank()) append("\nWHERE ").append(where)
+        if (orderBy.isNotBlank()) append("\nORDER BY ").append(orderBy)
+    }
+
+    fun getAllShows(): List<PodcastShow> {
+        val sql = baseShowSelect(where = "s.is_subscribed = 1", orderBy = "s.id DESC")
+        return readableDatabase.rawQuery(sql, null).use { c ->
+            buildList { while (c.moveToNext()) add(cursorToShow(c)) }
         }
     }
 
     fun getShowById(id: Long): PodcastShow? {
-        val db = readableDatabase
-        val sql = """
-            SELECT s.*,
-                   (SELECT COUNT(*) FROM episodes e WHERE e.show_id = s.id AND e.state IN (0, 1)) AS unplayed_count,
-                   (SELECT COALESCE(MAX(e.published_at), 0) FROM episodes e WHERE e.show_id = s.id) AS latest_ep_at
-            FROM shows s WHERE s.id = ?
-        """.trimIndent()
-        return db.rawQuery(sql, arrayOf(id.toString())).use { c ->
+        val sql = baseShowSelect(where = "s.id = ?")
+        return readableDatabase.rawQuery(sql, arrayOf(id.toString())).use { c ->
             if (c.moveToFirst()) cursorToShow(c) else null
         }
     }
 
     fun getShowByFeedUrl(feedUrl: String): PodcastShow? {
         val clean = feedUrl.trim()
-        val db = readableDatabase
-        val sql = """
-            SELECT s.*,
-                   (SELECT COUNT(*) FROM episodes e WHERE e.show_id = s.id AND e.state IN (0, 1)) AS unplayed_count,
-                   (SELECT COALESCE(MAX(e.published_at), 0) FROM episodes e WHERE e.show_id = s.id) AS latest_ep_at
-            FROM shows s WHERE s.feed_url = ?
-        """.trimIndent()
-        db.rawQuery(sql, arrayOf(clean)).use { c ->
+        val sql = baseShowSelect(where = "s.feed_url = ?")
+        readableDatabase.rawQuery(sql, arrayOf(clean)).use { c ->
             if (c.moveToFirst()) return cursorToShow(c)
         }
         val norm = FeedIdentity.normalizeUrl(clean)
@@ -178,13 +169,7 @@ class PodcastDatabase(context: Context) : SQLiteOpenHelper(
     }
 
     private fun getAllShowsIncludingUnsubscribed(): List<Pair<PodcastShow, Boolean>> {
-        val sql = """
-            SELECT s.*,
-                   (SELECT COUNT(*) FROM episodes e WHERE e.show_id = s.id AND e.state IN (0, 1)) AS unplayed_count,
-                   (SELECT COALESCE(MAX(e.published_at), 0) FROM episodes e WHERE e.show_id = s.id) AS latest_ep_at
-            FROM shows s
-            ORDER BY s.is_subscribed DESC, s.id ASC
-        """.trimIndent()
+        val sql = baseShowSelect(orderBy = "s.is_subscribed DESC, s.id ASC")
         return readableDatabase.rawQuery(sql, null).use { c ->
             val subIdx = c.getColumnIndexOrThrow("is_subscribed")
             buildList {
@@ -462,8 +447,6 @@ class PodcastDatabase(context: Context) : SQLiteOpenHelper(
         return pathsToDelete
     }
 
-    fun deleteShow(showId: Long): List<String> = unsubscribeShow(showId, deleteSaved = true, preserveEpisodeId = null)
-
     /**
      * Persists a single episode from Discover without subscribing to its show (is_subscribed = 0
      * unless already subscribed), so it can be queued or played without appearing in Subs or Inbox.
@@ -620,18 +603,6 @@ class PodcastDatabase(context: Context) : SQLiteOpenHelper(
         }
     }
 
-    fun getEpisodesByFilter(filter: InboxFilter): List<Episode> {
-        val sql = when (filter) {
-            InboxFilter.NEW -> baseEpisodeSelect("e.state = 0", "e.published_at DESC")
-            InboxFilter.DOWNLOADED -> baseEpisodeSelect("e.local_file_path IS NOT NULL AND e.local_file_path != ''", "e.published_at DESC")
-            InboxFilter.IN_PROGRESS -> baseEpisodeSelect("e.state = 1", "e.last_played_at DESC, e.published_at DESC")
-            InboxFilter.FAVORITES -> baseEpisodeSelect("e.is_favorite = 1", "e.published_at DESC")
-        }
-        return readableDatabase.rawQuery(sql, null).use { c ->
-            buildList { while (c.moveToNext()) add(cursorToEpisode(c)) }
-        }
-    }
-
     fun getEpisodesForShow(showId: Long): List<Episode> {
         val sql = baseEpisodeSelect("e.show_id = ?", "e.published_at DESC", limit = 300)
         return readableDatabase.rawQuery(sql, arrayOf(showId.toString())).use { c ->
@@ -669,25 +640,10 @@ class PodcastDatabase(context: Context) : SQLiteOpenHelper(
         writableDatabase.update("episodes", cv, "id = ?", arrayOf(episodeId.toString()))
     }
 
-    fun toggleFavorite(episodeId: Long): Boolean {
-        val cur = getEpisodeById(episodeId)?.isFavorite ?: false
-        val next = !cur
-        val cv = ContentValues().apply { put("is_favorite", if (next) 1 else 0) }
-        writableDatabase.update("episodes", cv, "id = ?", arrayOf(episodeId.toString()))
-        return next
-    }
-
     fun updateLocalFile(episodeId: Long, path: String?, sizeBytes: Long) {
         val cv = ContentValues().apply {
             if (path != null) put("local_file_path", path) else putNull("local_file_path")
             if (sizeBytes > 0L) put("file_size_bytes", sizeBytes)
-        }
-        writableDatabase.update("episodes", cv, "id = ?", arrayOf(episodeId.toString()))
-    }
-
-    fun updateChapters(episodeId: Long, chapters: List<Chapter>) {
-        val cv = ContentValues().apply {
-            put("chapters_json", RssParser.serializeChapters(chapters))
         }
         writableDatabase.update("episodes", cv, "id = ?", arrayOf(episodeId.toString()))
     }
@@ -699,7 +655,15 @@ class PodcastDatabase(context: Context) : SQLiteOpenHelper(
         ).use { c -> if (c.moveToFirst()) c.getLong(0) else 0L }
     }
 
-    fun getAllDownloadedEpisodes(): List<Episode> = getEpisodesByFilter(InboxFilter.DOWNLOADED)
+    fun getAllDownloadedEpisodes(): List<Episode> {
+        val sql = baseEpisodeSelect(
+            "e.local_file_path IS NOT NULL AND e.local_file_path != ''",
+            "e.published_at DESC",
+        )
+        return readableDatabase.rawQuery(sql, null).use { c ->
+            buildList { while (c.moveToNext()) add(cursorToEpisode(c)) }
+        }
+    }
 
     fun getDownloadedEpisodesBySize(): List<Episode> {
         val sql = baseEpisodeSelect(
@@ -769,71 +733,10 @@ class PodcastDatabase(context: Context) : SQLiteOpenHelper(
         writableDatabase.delete("queue_items", "episode_id = ?", arrayOf(episodeId.toString()))
     }
 
-    fun moveQueueItem(fromIndex: Int, toIndex: Int) {
-        val current = getQueue().toMutableList()
-        if (fromIndex !in current.indices || toIndex !in current.indices || fromIndex == toIndex) return
-        val moved = current.removeAt(fromIndex)
-        current.add(toIndex, moved)
-        val db = writableDatabase
-        db.beginTransaction()
-        try {
-            current.forEachIndexed { idx, entry ->
-                val cv = ContentValues().apply { put("sort_order", idx) }
-                db.update("queue_items", cv, "id = ?", arrayOf(entry.queueId.toString()))
-            }
-            db.setTransactionSuccessful()
-        } finally {
-            db.endTransaction()
-        }
-    }
-
-    fun clearQueue() {
-        writableDatabase.delete("queue_items", null, null)
-    }
-
-    // ---- Bookmarks ----
-
-    fun getBookmarks(episodeId: Long): List<Bookmark> {
-        return readableDatabase.rawQuery(
-            "SELECT * FROM bookmarks WHERE episode_id = ? ORDER BY position_sec ASC",
-            arrayOf(episodeId.toString()),
-        ).use { c ->
-            buildList {
-                while (c.moveToNext()) {
-                    add(
-                        Bookmark(
-                            id = c.getLong(c.getColumnIndexOrThrow("id")),
-                            episodeId = c.getLong(c.getColumnIndexOrThrow("episode_id")),
-                            positionSec = c.getDouble(c.getColumnIndexOrThrow("position_sec")),
-                            note = c.getString(c.getColumnIndexOrThrow("note")).orEmpty(),
-                            createdAt = c.getLong(c.getColumnIndexOrThrow("created_at")),
-                        )
-                    )
-                }
-            }
-        }
-    }
-
-    fun addBookmark(episodeId: Long, positionSec: Double, note: String): Long {
-        val cv = ContentValues().apply {
-            put("episode_id", episodeId)
-            put("position_sec", positionSec.coerceAtLeast(0.0))
-            put("note", note.trim())
-            put("created_at", System.currentTimeMillis())
-        }
-        return writableDatabase.insert("bookmarks", null, cv)
-    }
-
-    fun deleteBookmark(bookmarkId: Long) {
-        writableDatabase.delete("bookmarks", "id = ?", arrayOf(bookmarkId.toString()))
-    }
-
     // ---- Cursor mappers ----
 
     private fun cursorToShow(c: Cursor): PodcastShow {
         val speedIdx = c.getColumnIndexOrThrow("speed_override")
-        val trimIdx = c.getColumnIndexOrThrow("trim_silence_override")
-        val boostIdx = c.getColumnIndexOrThrow("voice_boost_override")
         val notifyIdx = c.getColumnIndex("notify_new")
         val mutedIdx = c.getColumnIndex("is_muted")
         val authUserIdx = c.getColumnIndex("auth_username")
@@ -848,8 +751,6 @@ class PodcastDatabase(context: Context) : SQLiteOpenHelper(
             websiteUrl = c.getString(c.getColumnIndexOrThrow("website_url")).orEmpty(),
             lastRefreshedAt = c.getLong(c.getColumnIndexOrThrow("last_refreshed_at")),
             speedOverride = if (c.isNull(speedIdx)) null else c.getFloat(speedIdx),
-            trimSilenceOverride = if (c.isNull(trimIdx)) null else c.getInt(trimIdx) != 0,
-            voiceBoostOverride = if (c.isNull(boostIdx)) null else c.getInt(boostIdx) != 0,
             skipIntroSec = c.getInt(c.getColumnIndexOrThrow("skip_intro_sec")),
             skipOutroSec = c.getInt(c.getColumnIndexOrThrow("skip_outro_sec")),
             autoQueueMode = AutoQueueMode.fromCode(c.getInt(c.getColumnIndexOrThrow("auto_queue_mode"))),
@@ -882,7 +783,6 @@ class PodcastDatabase(context: Context) : SQLiteOpenHelper(
             durationSec = c.getDouble(c.getColumnIndexOrThrow("duration_sec")),
             positionSec = c.getDouble(c.getColumnIndexOrThrow("position_sec")),
             state = EpisodeState.fromCode(c.getInt(c.getColumnIndexOrThrow("state"))),
-            isFavorite = c.getInt(c.getColumnIndexOrThrow("is_favorite")) != 0,
             localFilePath = if (c.isNull(localIdx)) null else c.getString(localIdx),
             fileSizeBytes = c.getLong(c.getColumnIndexOrThrow("file_size_bytes")),
             chapters = RssParser.deserializeChapters(c.getString(c.getColumnIndexOrThrow("chapters_json"))),

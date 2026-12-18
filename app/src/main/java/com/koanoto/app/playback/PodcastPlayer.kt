@@ -366,16 +366,6 @@ class PodcastPlayer(context: Context) {
         }
     }
 
-    fun stop() {
-        runMain {
-            player?.let { persistNow(it) }
-            player?.stop()
-            player?.clearMediaItems()
-            cancelSleepTimer()
-            _state.value = PlaybackState(speed = _state.value.speed)
-        }
-    }
-
     fun release() {
         runMain {
             releaseDynamics()

@@ -374,30 +374,6 @@ object RssParser {
         return if (found.size >= 2) found.distinctBy { it.startSec }.sortedBy { it.startSec } else emptyList()
     }
 
-    fun parsePodcastChaptersJson(jsonStr: String): List<Chapter> {
-        return runCatching {
-            val root = JSONObject(jsonStr)
-            val arr = root.optJSONArray("chapters") ?: return emptyList()
-            val out = mutableListOf<Chapter>()
-            for (i in 0 until arr.length()) {
-                val obj = arr.optJSONObject(i) ?: continue
-                val start = obj.optDouble("startTime", -1.0)
-                val title = obj.optString("title", "").trim()
-                if (start >= 0.0 && title.isNotBlank()) {
-                    out.add(
-                        Chapter(
-                            startSec = start,
-                            title = title,
-                            imageUrl = obj.optString("img", "").takeIf { it.isNotBlank() },
-                            url = obj.optString("url", "").takeIf { it.isNotBlank() },
-                        )
-                    )
-                }
-            }
-            out.sortedBy { it.startSec }
-        }.getOrDefault(emptyList())
-    }
-
     fun serializeChapters(chapters: List<Chapter>): String {
         if (chapters.isEmpty()) return ""
         val arr = JSONArray()

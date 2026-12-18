@@ -32,16 +32,12 @@ val JetBrainsMonoFamily = FontFamily(
     Font(R.font.jetbrains_mono_medium, FontWeight.SemiBold),
 )
 
-/** Non-composable fallback gold for background ViewModels / bitmap color extraction. */
-val DefaultAccentGold = Color(0xFFC5A164)
-
 @Immutable
 data class PodPalette(
     val isDark: Boolean,
     val black: Color,
     val surface: Color,
     val surfaceElev: Color,
-    val surfacePressed: Color,
     val border: Color,
     val borderGold: Color,
     val ivory: Color,
@@ -50,7 +46,6 @@ data class PodPalette(
     val mutedDim: Color,
     val gold: Color,
     val goldBright: Color,
-    val goldDeep: Color,
     val goldWash: Color,
     val onGold: Color,
     val green: Color,
@@ -69,7 +64,6 @@ val DarkPodPalette = PodPalette(
     black = Color(0xFF000000),
     surface = Color(0xFF0C0C10),
     surfaceElev = Color(0xFF141419),
-    surfacePressed = Color(0xFF1C1C22),
     border = Color(0x16FFFFFF),
     borderGold = Color(0x55C5A164),
     ivory = Color(0xFFF4F1EA),
@@ -78,7 +72,6 @@ val DarkPodPalette = PodPalette(
     mutedDim = Color(0x888C887F),
     gold = Color(0xFFC5A164),
     goldBright = Color(0xFFDFC28C),
-    goldDeep = Color(0xFFA88247),
     goldWash = Color(0x1EC5A164),
     onGold = Color(0xFF000000),
     green = Color(0xFF69B883),
@@ -97,7 +90,6 @@ val LightPodPalette = PodPalette(
     black = Color(0xFFF4EFE6),
     surface = Color(0xFFEBE4D7),
     surfaceElev = Color(0xFFF9F6F0),
-    surfacePressed = Color(0xFFE0D7C6),
     border = Color(0x1C24211E),
     borderGold = Color(0x669C7638),
     ivory = Color(0xFF24211E),
@@ -106,7 +98,6 @@ val LightPodPalette = PodPalette(
     mutedDim = Color(0x886E675E),
     gold = Color(0xFF9C7638),
     goldBright = Color(0xFF846026),
-    goldDeep = Color(0xFF6E4E1C),
     goldWash = Color(0x1F9C7638),
     onGold = Color(0xFFF9F6F0),
     green = Color(0xFF2F7A4D),
@@ -121,7 +112,6 @@ val LightPodPalette = PodPalette(
 
 @Immutable
 data class PodTypography(
-    val brandTitle: TextStyle,
     val kicker: TextStyle,
     val pageTitle: TextStyle,
     val heroTitle: TextStyle,
@@ -131,7 +121,6 @@ data class PodTypography(
     val mono: TextStyle,
     val monoGold: TextStyle,
     val label: TextStyle,
-    val dockLabel: TextStyle,
 )
 
 private fun buildPodTypography(p: PodPalette): PodTypography {
@@ -145,13 +134,6 @@ private fun buildPodTypography(p: PodPalette): PodTypography {
         color = p.muted,
     )
     return PodTypography(
-        brandTitle = TextStyle(
-            fontFamily = InterFamily,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 14.sp,
-            letterSpacing = 3.0.sp,
-            color = p.ivory,
-        ),
         kicker = TextStyle(
             fontFamily = InterFamily,
             fontWeight = FontWeight.SemiBold,
@@ -205,12 +187,6 @@ private fun buildPodTypography(p: PodPalette): PodTypography {
             lineHeight = 18.sp,
             color = p.ivory,
         ),
-        dockLabel = TextStyle(
-            fontFamily = InterFamily,
-            fontWeight = FontWeight.Medium,
-            fontSize = 12.sp,
-            letterSpacing = 0.2.sp,
-        ),
     )
 }
 
@@ -222,7 +198,6 @@ object PodColors {
     val Black: Color @Composable @ReadOnlyComposable get() = LocalPodPalette.current.black
     val Surface: Color @Composable @ReadOnlyComposable get() = LocalPodPalette.current.surface
     val SurfaceElev: Color @Composable @ReadOnlyComposable get() = LocalPodPalette.current.surfaceElev
-    val SurfacePressed: Color @Composable @ReadOnlyComposable get() = LocalPodPalette.current.surfacePressed
     val Border: Color @Composable @ReadOnlyComposable get() = LocalPodPalette.current.border
     val BorderGold: Color @Composable @ReadOnlyComposable get() = LocalPodPalette.current.borderGold
     val Ivory: Color @Composable @ReadOnlyComposable get() = LocalPodPalette.current.ivory
@@ -231,7 +206,6 @@ object PodColors {
     val MutedDim: Color @Composable @ReadOnlyComposable get() = LocalPodPalette.current.mutedDim
     val Gold: Color @Composable @ReadOnlyComposable get() = LocalPodPalette.current.gold
     val GoldBright: Color @Composable @ReadOnlyComposable get() = LocalPodPalette.current.goldBright
-    val GoldDeep: Color @Composable @ReadOnlyComposable get() = LocalPodPalette.current.goldDeep
     val GoldWash: Color @Composable @ReadOnlyComposable get() = LocalPodPalette.current.goldWash
     val OnGold: Color @Composable @ReadOnlyComposable get() = LocalPodPalette.current.onGold
     val Green: Color @Composable @ReadOnlyComposable get() = LocalPodPalette.current.green
@@ -245,7 +219,6 @@ object PodColors {
 }
 
 object PodType {
-    val brandTitle: TextStyle @Composable @ReadOnlyComposable get() = LocalPodTypography.current.brandTitle
     val kicker: TextStyle @Composable @ReadOnlyComposable get() = LocalPodTypography.current.kicker
     val pageTitle: TextStyle @Composable @ReadOnlyComposable get() = LocalPodTypography.current.pageTitle
     val heroTitle: TextStyle @Composable @ReadOnlyComposable get() = LocalPodTypography.current.heroTitle
@@ -255,7 +228,6 @@ object PodType {
     val mono: TextStyle @Composable @ReadOnlyComposable get() = LocalPodTypography.current.mono
     val monoGold: TextStyle @Composable @ReadOnlyComposable get() = LocalPodTypography.current.monoGold
     val label: TextStyle @Composable @ReadOnlyComposable get() = LocalPodTypography.current.label
-    val dockLabel: TextStyle @Composable @ReadOnlyComposable get() = LocalPodTypography.current.dockLabel
 }
 
 /**

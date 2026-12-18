@@ -2,6 +2,15 @@
 
 All notable changes to **Koanoto (公案音)** are documented here.
 
+## [0.9.4] - 2026-12-18
+
+### Changed
+- **Unified Inbox & Saved episode rows:** Aligned Saved rows pixel-for-pixel with Inbox (`62dp` artwork, 2-line `15sp` title, `14sp` show name, and dedicated `13sp` duration · date line) so moving an episode from Inbox to Saved looks completely consistent and duration is never clipped by long show names.
+- **Symmetrical Now Playing layout:** Centered the borderless speed control directly beneath a slightly more poised `70dp` Play/Pause button, lifted the control stack higher off the bottom bar, and pushed the Show Notes divider cleanly below the fold so it never peeks into the first page.
+- **Calm mini-player marquee:** Long episode titles gently roll in the mini-player while playing (staying still when paused or when the title fits).
+- **Clean keyboard view while searching:** Automatically hides both the bottom dock bar and mini-player whenever the soft keyboard is open so search results get full vertical space.
+- **Consistent single-line page headers:** Standardized the title row height and alignment across Inbox, Saved, Subs, and Discover (removed the saved count/duration subtitle in Saved and the inline Inbox icon so every page title and top-right action lands on the exact same line).
+
 ## [0.9.3] - 2026-12-17
 
 ### Added

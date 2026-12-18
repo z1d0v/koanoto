@@ -1,11 +1,6 @@
 package com.koanoto.app.ui.screens
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -21,8 +16,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
-import androidx.compose.material.icons.automirrored.rounded.PlaylistAddCheck
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -30,7 +23,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -40,15 +32,17 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
 import com.koanoto.app.model.*
 import com.koanoto.app.theme.PodColors
 import com.koanoto.app.theme.PodType
 import com.koanoto.app.ui.DiscoverPreviewState
 import com.koanoto.app.ui.PodcastViewModel
-import com.koanoto.app.ui.components.BrandMark
+import com.koanoto.app.ui.components.ArtworkThumbnail
 import com.koanoto.app.ui.components.EpisodeNotesSheet
+import com.koanoto.app.ui.components.PlayBadgeOverlay
+import com.koanoto.app.ui.components.TabHeader
 import com.koanoto.app.ui.components.TactileSwipeRow
+import com.koanoto.app.ui.components.UnfollowShowDialog
 
 @Composable
 fun DiscoverScreen(
@@ -117,14 +111,14 @@ fun DiscoverScreen(
     } else {
 
     Column(modifier = Modifier.fillMaxSize()) {
+        TabHeader("Discover")
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp)
-                .padding(top = 12.dp, bottom = 10.dp),
+                .padding(bottom = 10.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text("Discover", style = PodType.pageTitle)
 
             OutlinedTextField(
                 value = query,
@@ -287,25 +281,14 @@ fun DiscoverScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(56.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(PodColors.SurfaceElev)
-                                .border(0.75.dp, PodColors.Border, RoundedCornerShape(12.dp)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            if (item.artworkUrl.isNotBlank()) {
-                                AsyncImage(
-                                    model = item.artworkUrl,
-                                    contentDescription = item.title,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize(),
-                                )
-                            } else {
-                                BrandMark(size = 24.dp)
-                            }
-                        }
+                        ArtworkThumbnail(
+                            url = item.artworkUrl,
+                            contentDescription = item.title,
+                            size = 56.dp,
+                            cornerRadius = 12.dp,
+                            fallbackMarkSize = 24.dp,
+                            borderColor = PodColors.Border,
+                        )
 
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(item.title, style = PodType.cardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -334,67 +317,13 @@ fun DiscoverScreen(
 
     unfollowTarget?.let { target ->
         val savedCount = remember(queue, target.id) { queue.count { it.episode.showId == target.id } }
-        var deleteSaved by remember(target.id) { mutableStateOf(false) }
-        AlertDialog(
-            onDismissRequest = { unfollowTarget = null },
-            containerColor = PodColors.SurfaceElev,
-            title = { Text("Unfollow ${target.title}?", style = PodType.cardTitle.copy(fontSize = 20.sp)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(
-                        text = "Removes this podcast and its Inbox items. Anything currently playing will continue.",
-                        style = PodType.cardSub,
-                    )
-                    if (savedCount > 0) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(PodColors.Surface)
-                                .border(
-                                    1.dp,
-                                    if (deleteSaved) PodColors.Danger.copy(alpha = 0.5f) else PodColors.Border,
-                                    RoundedCornerShape(12.dp),
-                                )
-                                .clickable { deleteSaved = !deleteSaved }
-                                .padding(horizontal = 10.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            Checkbox(
-                                checked = deleteSaved,
-                                onCheckedChange = { deleteSaved = it },
-                                colors = CheckboxDefaults.colors(
-                                    checkedColor = PodColors.Danger,
-                                    uncheckedColor = PodColors.Muted,
-                                    checkmarkColor = PodColors.Ivory,
-                                ),
-                            )
-                            Text(
-                                text = "Also delete $savedCount saved episode${if (savedCount == 1) "" else "s"}",
-                                style = PodType.cardSub.copy(color = PodColors.Ivory),
-                            )
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        unfollowTarget = null
-                        vm.unsubscribe(target, deleteSaved = deleteSaved)
-                    },
-                ) {
-                    Text(
-                        text = if (deleteSaved) "Unfollow & delete" else "Unfollow",
-                        style = PodType.label.copy(color = PodColors.Danger),
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { unfollowTarget = null }) {
-                    Text("Cancel", style = PodType.label.copy(color = PodColors.Muted))
-                }
+        UnfollowShowDialog(
+            showTitle = target.title,
+            savedCount = savedCount,
+            onDismiss = { unfollowTarget = null },
+            onConfirm = { deleteSaved ->
+                unfollowTarget = null
+                vm.unsubscribe(target, deleteSaved = deleteSaved)
             },
         )
     }
@@ -564,25 +493,14 @@ private fun DiscoverShowDetailScreen(
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(92.dp)
-                            .clip(RoundedCornerShape(18.dp))
-                            .background(PodColors.SurfaceElev)
-                            .border(0.75.dp, PodColors.Border, RoundedCornerShape(18.dp)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        if (artwork.isNotBlank()) {
-                            AsyncImage(
-                                model = artwork,
-                                contentDescription = resolvedShow.title,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize(),
-                            )
-                        } else {
-                            BrandMark(size = 34.dp)
-                        }
-                    }
+                    ArtworkThumbnail(
+                        url = artwork,
+                        contentDescription = resolvedShow.title,
+                        size = 92.dp,
+                        cornerRadius = 18.dp,
+                        fallbackMarkSize = 34.dp,
+                        borderColor = PodColors.Border,
+                    )
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(resolvedShow.title, style = PodType.heroTitle.copy(fontSize = 20.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
                         if (resolvedShow.author.isNotBlank()) {
@@ -680,45 +598,19 @@ private fun DiscoverShowDetailScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                                 ) {
-                                    val epArt = ep.artworkFor(artworkPreference)
-                                    Box(
-                                        modifier = Modifier
-                                            .size(62.dp)
-                                            .clip(RoundedCornerShape(14.dp))
-                                            .background(PodColors.SurfaceElev)
-                                            .border(0.75.dp, PodColors.Border, RoundedCornerShape(14.dp))
-                                            .clickable {
-                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                onPlayEpisode(resolvedShow, ep)
-                                            },
-                                        contentAlignment = Alignment.Center,
+                                    ArtworkThumbnail(
+                                        url = ep.artworkFor(artworkPreference),
+                                        contentDescription = "Play ${ep.title}",
+                                        size = 62.dp,
+                                        cornerRadius = 14.dp,
+                                        fallbackMarkSize = 26.dp,
+                                        borderColor = PodColors.Border,
+                                        modifier = Modifier.clickable {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            onPlayEpisode(resolvedShow, ep)
+                                        },
                                     ) {
-                                        if (epArt.isNotBlank()) {
-                                            AsyncImage(
-                                                model = epArt,
-                                                contentDescription = "Play ${ep.title}",
-                                                contentScale = ContentScale.Crop,
-                                                modifier = Modifier.fillMaxSize(),
-                                            )
-                                        } else {
-                                            BrandMark(size = 26.dp)
-                                        }
-                                        Box(
-                                            modifier = Modifier
-                                                .align(Alignment.BottomEnd)
-                                                .padding(3.dp)
-                                                .size(18.dp)
-                                                .clip(CircleShape)
-                                                .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.68f)),
-                                            contentAlignment = Alignment.Center,
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.PlayArrow,
-                                                contentDescription = null,
-                                                tint = androidx.compose.ui.graphics.Color.White,
-                                                modifier = Modifier.size(12.dp),
-                                            )
-                                        }
+                                        PlayBadgeOverlay(isPlaying = false)
                                     }
 
                                     Column(
@@ -731,10 +623,7 @@ private fun DiscoverShowDetailScreen(
                                             maxLines = 2,
                                             overflow = TextOverflow.Ellipsis,
                                         )
-                                        val epMeta = listOf(
-                                            formatDurationShort(ep.durationSec),
-                                            formatRelativeDate(ep.publishedAt),
-                                        ).filter { it.isNotBlank() }.joinToString(" · ")
+                                        val epMeta = ep.formatMetaLine(includeRemaining = false)
                                         if (epMeta.isNotBlank()) {
                                             Text(epMeta, style = PodType.cardSub.copy(fontSize = 13.sp))
                                         }

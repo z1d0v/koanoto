@@ -11,13 +11,6 @@ enum class AppTab(val label: String) {
     DISCOVER("Discover"),
 }
 
-enum class InboxFilter(val label: String) {
-    NEW("New"),
-    DOWNLOADED("Downloaded"),
-    IN_PROGRESS("In Progress"),
-    FAVORITES("Favorites"),
-}
-
 enum class EpisodeState(val code: Int) {
     NEW(0),
     IN_PROGRESS(1),
@@ -46,14 +39,6 @@ data class Chapter(
     val url: String? = null,
 )
 
-data class Bookmark(
-    val id: Long = 0,
-    val episodeId: Long,
-    val positionSec: Double,
-    val note: String = "",
-    val createdAt: Long = System.currentTimeMillis(),
-)
-
 data class PodcastShow(
     val id: Long = 0,
     val feedUrl: String,
@@ -64,8 +49,6 @@ data class PodcastShow(
     val websiteUrl: String = "",
     val lastRefreshedAt: Long = 0L,
     val speedOverride: Float? = null,
-    val trimSilenceOverride: Boolean? = null,
-    val voiceBoostOverride: Boolean? = null,
     val skipIntroSec: Int = 0,
     val skipOutroSec: Int = 0,
     val autoQueueMode: AutoQueueMode = AutoQueueMode.INBOX_ONLY,
@@ -92,7 +75,6 @@ data class Episode(
     val durationSec: Double = 0.0,
     val positionSec: Double = 0.0,
     val state: EpisodeState = EpisodeState.NEW,
-    val isFavorite: Boolean = false,
     val localFilePath: String? = null,
     val fileSizeBytes: Long = 0L,
     val chapters: List<Chapter> = emptyList(),
@@ -110,6 +92,15 @@ data class Episode(
         get() = if (durationSec > 1.0) (positionSec / durationSec).toFloat().coerceIn(0f, 1f) else 0f
     val remainingSec: Double
         get() = (durationSec - positionSec).coerceAtLeast(0.0)
+
+    fun formatMetaLine(includeRemaining: Boolean = true): String {
+        val dur = if (includeRemaining && positionSec > 10.0 && durationSec > 0.0 && state != EpisodeState.PLAYED) {
+            "${formatDurationShort(remainingSec)} left"
+        } else {
+            formatDurationShort(durationSec)
+        }
+        return listOf(dur, formatRelativeDate(publishedAt)).filter { it.isNotBlank() }.joinToString(" · ")
+    }
 }
 
 data class QueueEntry(
@@ -151,6 +142,13 @@ enum class SavedSortOrder(val id: String, val label: String) {
         PUBLISHED -> LAST_SAVED
     }
 
+    fun sort(entries: List<QueueEntry>): List<QueueEntry> = when (this) {
+        LAST_SAVED -> entries.sortedByDescending { it.queueId }
+        PUBLISHED -> entries.sortedWith(
+            compareByDescending<QueueEntry> { it.episode.publishedAt }.thenByDescending { it.queueId }
+        )
+    }
+
     companion object {
         fun fromId(id: String?): SavedSortOrder = entries.firstOrNull { it.id == id } ?: LAST_SAVED
     }
@@ -182,8 +180,6 @@ data class AppSettings(
     val subsSortOrder: SubsSortOrder = SubsSortOrder.LAST_ADDED,
     val savedSortOrder: SavedSortOrder = SavedSortOrder.LAST_SAVED,
     val defaultSpeed: Float = 1.0f,
-    val trimSilence: Boolean = false,
-    val voiceBoost: Boolean = false,
     val skipBackSec: Int = 15,
     val skipForwardSec: Int = 30,
     val smartRewind: Boolean = true,

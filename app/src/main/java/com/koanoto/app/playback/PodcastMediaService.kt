@@ -23,8 +23,6 @@ import com.koanoto.app.PodcastApplication
 import com.koanoto.app.R
 import com.koanoto.app.model.Episode
 import com.koanoto.app.model.EpisodeState
-import com.koanoto.app.model.QueueEntry
-import com.koanoto.app.model.SavedSortOrder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -172,14 +170,7 @@ class PodcastMediaService : MediaBrowserServiceCompat() {
                         mutableListOf()
                     } else {
                         val order = a.settingsStore.settings.value.savedSortOrder
-                        val raw = a.database.getQueue()
-                        val sorted = when (order) {
-                            SavedSortOrder.LAST_SAVED -> raw.sortedByDescending { it.queueId }
-                            SavedSortOrder.PUBLISHED -> raw.sortedWith(
-                                compareByDescending<QueueEntry> { it.episode.publishedAt }.thenByDescending { it.queueId }
-                            )
-                        }
-                        sorted.map { playableItem(it.episode) }.toMutableList()
+                        order.sort(a.database.getQueue()).map { playableItem(it.episode) }.toMutableList()
                     }
                     result.sendResult(list)
                 }

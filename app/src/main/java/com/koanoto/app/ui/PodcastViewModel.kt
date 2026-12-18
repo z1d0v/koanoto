@@ -4,7 +4,6 @@ import android.app.Application
 import android.graphics.Bitmap
 import android.graphics.drawable.BitmapDrawable
 import android.net.Uri
-import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import coil.imageLoader
@@ -12,7 +11,6 @@ import coil.request.ImageRequest
 import coil.request.SuccessResult
 import com.koanoto.app.PodcastApplication
 import com.koanoto.app.data.AppLog
-import com.koanoto.app.data.DirectoryClient
 import com.koanoto.app.data.LocalAudioImporter
 import com.koanoto.app.data.LocalSpellChecker
 import com.koanoto.app.data.ParsedFeed
@@ -20,7 +18,6 @@ import com.koanoto.app.model.*
 import com.koanoto.app.playback.FeedSyncJobService
 import com.koanoto.app.playback.PlaybackState
 import com.koanoto.app.playback.PodcastMediaService
-import com.koanoto.app.playback.SleepTimerMode
 import com.koanoto.app.theme.CoverBackgroundPair
 import com.koanoto.app.theme.CoverSpotlight
 import com.koanoto.app.widget.KoanotoWidgetProvider
@@ -68,9 +65,6 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
     private val _inboxEpisodes = MutableStateFlow<List<Episode>>(emptyList())
     val inboxEpisodes: StateFlow<List<Episode>> = _inboxEpisodes.asStateFlow()
 
-    private val _newCount = MutableStateFlow(0)
-    val newCount: StateFlow<Int> = _newCount.asStateFlow()
-
     private val _queue = MutableStateFlow<List<QueueEntry>>(emptyList())
     val queue: StateFlow<List<QueueEntry>> = _queue.asStateFlow()
 
@@ -91,9 +85,6 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
 
     private val _selectedShowEpisodes = MutableStateFlow<List<Episode>>(emptyList())
     val selectedShowEpisodes: StateFlow<List<Episode>> = _selectedShowEpisodes.asStateFlow()
-
-    private val _bookmarks = MutableStateFlow<List<Bookmark>>(emptyList())
-    val bookmarks: StateFlow<List<Bookmark>> = _bookmarks.asStateFlow()
 
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
@@ -250,19 +241,15 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
             val shows = db.getAllShows()
             val subIds = shows.map { it.id }.toSet()
             val inbox = db.getInboxEpisodes().filter { it.showId in subIds }
-            val newCnt = inbox.count { it.state == EpisodeState.NEW }
             val queue = db.getQueue()
             val recent = db.getRecentlyPlayed()
             val dlBytes = db.getTotalDownloadedBytes()
             val dlEps = db.getDownloadedEpisodesBySize()
             val selShow = _selectedShow.value?.let { db.getShowById(it.id) }
             val selEps = selShow?.let { db.getEpisodesForShow(it.id) }.orEmpty()
-            val activeEpId = player.state.value.episode?.id
-            val bms = activeEpId?.let { db.getBookmarks(it) }.orEmpty()
 
             _shows.value = shows
             _inboxEpisodes.value = inbox
-            _newCount.value = newCnt
             _queue.value = queue
             _queuedEpisodeIds.value = queue.map { it.episode.id }.toSet()
             _queuedGuids.value = queue.map { it.episode.guid }.toSet()
@@ -273,7 +260,6 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
                 _selectedShow.value = selShow
                 _selectedShowEpisodes.value = selEps
             }
-            _bookmarks.value = bms
         }
     }
 
@@ -828,11 +814,6 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
         syncMediaService(player.state.value)
     }
 
-    fun setPlaybackSpeed(speed: Float) {
-        player.setSpeed(speed)
-        syncMediaService(player.state.value)
-    }
-
     fun setSleepMinutes(minutes: Int) {
         player.setSleepTimerMinutes(minutes)
         showToast(if (minutes > 0) "Sleep timer · ${minutes}m" else "Sleep timer off")
@@ -857,39 +838,13 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    fun addToQueue(episode: Episode, toFront: Boolean) {
+    private fun addToQueue(episode: Episode, toFront: Boolean) {
         viewModelScope.launch(Dispatchers.IO) {
             db.addToQueue(episode.id, toFront = toFront)
             reloadAll()
         }
         maybeAutoDownloadIfEnabled(episode.id)
         showToast(if (toFront) "Playing next" else "Saved")
-    }
-
-    fun removeFromQueue(episodeId: Long) {
-        viewModelScope.launch(Dispatchers.IO) {
-            db.removeFromQueue(episodeId)
-            reloadAll()
-        }
-    }
-
-    fun moveQueueItem(from: Int, to: Int) {
-        viewModelScope.launch(Dispatchers.IO) {
-            db.moveQueueItem(from, to)
-            reloadAll()
-        }
-    }
-
-    fun clearQueue() {
-        viewModelScope.launch(Dispatchers.IO) {
-            db.clearQueue()
-            reloadAll()
-        }
-        showToast("Saved list cleared")
-    }
-
-    fun archiveEpisode(episode: Episode) {
-        swipeInboxDismiss(episode)
     }
 
     fun markPlayed(episode: Episode) {
@@ -910,18 +865,6 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
             reloadAll()
         }
         showToast("Marked new")
-    }
-
-    fun toggleFavorite(episode: Episode) {
-        viewModelScope.launch(Dispatchers.IO) {
-            val isFav = db.toggleFavorite(episode.id)
-            val updated = db.getEpisodeById(episode.id)
-            if (updated != null) player.updateEpisodeMetadata(updated)
-            reloadAll()
-            withContext(Dispatchers.Main) {
-                showToast(if (isFav) "Protected from auto-delete" else "Removed protection")
-            }
-        }
     }
 
     fun toggleDownload(episode: Episode) {
@@ -949,23 +892,6 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
                         }
                     }
             }
-        }
-    }
-
-    fun addBookmark(note: String) {
-        val pb = playback.value
-        val ep = pb.episode ?: return
-        viewModelScope.launch(Dispatchers.IO) {
-            db.addBookmark(ep.id, pb.positionSec, note)
-            reloadAll()
-        }
-        showToast("Bookmark saved at ${formatClock(pb.positionSec)}")
-    }
-
-    fun deleteBookmark(id: Long) {
-        viewModelScope.launch(Dispatchers.IO) {
-            db.deleteBookmark(id)
-            reloadAll()
         }
     }
 

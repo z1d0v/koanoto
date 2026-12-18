@@ -37,6 +37,7 @@ import com.koanoto.app.ui.PodcastViewModel
 import com.koanoto.app.ui.components.BrandMark
 import com.koanoto.app.ui.components.EpisodeNotesSheet
 import com.koanoto.app.ui.components.EpisodeRow
+import com.koanoto.app.ui.components.TabHeader
 import com.koanoto.app.ui.components.TactileSwipeRow
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -197,22 +198,7 @@ fun InboxScreen(vm: PodcastViewModel) {
                 }
             }
         } else {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp)
-                    .padding(top = 12.dp, bottom = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    BrandMark(size = 24.dp)
-                    Text("Inbox", style = PodType.pageTitle)
-                }
-
+            TabHeader("Inbox") {
                 Box(
                     modifier = Modifier
                         .size(42.dp)
@@ -313,7 +299,6 @@ fun InboxScreen(vm: PodcastViewModel) {
                                     selectedIds = if (isSelected) selectedIds - ep.id else selectedIds + ep.id
                                 },
                                 onQuickQueue = { vm.swipeInboxToQueue(ep) },
-                                onMore = {},
                             )
                         }
                     }

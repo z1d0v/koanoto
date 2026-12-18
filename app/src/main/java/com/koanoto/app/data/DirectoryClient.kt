@@ -1,6 +1,5 @@
 package com.koanoto.app.data
 
-import com.koanoto.app.model.Chapter
 import com.koanoto.app.model.DirectoryPodcast
 import com.koanoto.app.model.FeedIdentity
 import com.koanoto.app.model.FuzzySearch
@@ -255,28 +254,5 @@ class DirectoryClient(
                 finalUrl = finalUrl,
             )
         }
-    }
-
-    suspend fun fetchTranscript(transcriptUrl: String): List<TranscriptCue> = withContext(Dispatchers.IO) {
-        runCatching {
-            val req = Request.Builder().url(transcriptUrl).header("User-Agent", USER_AGENT).build()
-            http.newCall(req).execute().use { resp ->
-                if (!resp.isSuccessful) return@withContext emptyList()
-                TranscriptParser.parse(resp.body?.string().orEmpty())
-            }
-        }.getOrDefault(emptyList())
-    }
-
-    suspend fun fetchChaptersJson(chaptersUrl: String): List<Chapter> = withContext(Dispatchers.IO) {
-        runCatching {
-            val req = Request.Builder()
-                .url(chaptersUrl)
-                .header("User-Agent", USER_AGENT)
-                .build()
-            http.newCall(req).execute().use { resp ->
-                if (!resp.isSuccessful) return@withContext emptyList()
-                RssParser.parsePodcastChaptersJson(resp.body?.string().orEmpty())
-            }
-        }.getOrDefault(emptyList())
     }
 }

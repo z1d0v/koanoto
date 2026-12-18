@@ -19,7 +19,6 @@ import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.RemoveCircleOutline
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -30,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.layout.ContentScale
@@ -41,11 +41,15 @@ import com.koanoto.app.model.*
 import com.koanoto.app.theme.PodColors
 import com.koanoto.app.theme.PodType
 import com.koanoto.app.ui.PodcastViewModel
+import com.koanoto.app.ui.components.ArtworkThumbnail
 import com.koanoto.app.ui.components.BrandMark
 import com.koanoto.app.ui.components.EpisodeNotesSheet
 import com.koanoto.app.ui.components.EpisodeRow
-import com.koanoto.app.ui.components.EpisodeStatusIndicator
+import com.koanoto.app.ui.components.SortOrderButton
+import com.koanoto.app.ui.components.TabHeader
 import com.koanoto.app.ui.components.TactileSwipeRow
+import com.koanoto.app.ui.components.UnfollowShowDialog
+import com.koanoto.app.ui.components.podSwitchColors
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -101,13 +105,10 @@ fun LibraryScreen(vm: PodcastViewModel) {
             onPlay = { vm.playEpisode(it, expand = true) },
             onPlayAt = { ep, sec -> vm.playEpisodeAt(ep, sec) },
             onToggleQueue = { vm.toggleQueueMembership(it) },
-            onQueueFront = { vm.addToQueue(it, toFront = true) },
-            onQueueEnd = { vm.addToQueue(it, toFront = false) },
             onToggleDownload = { vm.toggleDownload(it) },
             onTogglePlayed = { ep ->
                 if (ep.state == EpisodeState.PLAYED) vm.markUnplayed(ep) else vm.markPlayed(ep)
             },
-            onArchive = { vm.archiveEpisode(it) },
             onSaveSettings = { sp, intro, outro, autoQ, notifyNew ->
                 vm.updateShowSettings(show.id, sp, intro, outro, autoQ, notifyNew)
             },
@@ -118,38 +119,12 @@ fun LibraryScreen(vm: PodcastViewModel) {
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-                .padding(top = 12.dp, bottom = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text("Subs", style = PodType.pageTitle)
+        TabHeader("Subs") {
             if (shows.isNotEmpty()) {
-                Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .clickable {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            vm.updateSettings { it.copy(subsSortOrder = it.subsSortOrder.next()) }
-                        }
-                        .padding(horizontal = 8.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.SwapVert,
-                        contentDescription = "Sort order",
-                        tint = PodColors.Gold,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Text(
-                        text = settings.subsSortOrder.label,
-                        style = PodType.label.copy(color = PodColors.GoldBright, fontSize = 14.sp),
-                    )
-                }
+                SortOrderButton(
+                    label = settings.subsSortOrder.label,
+                    onClick = { vm.updateSettings { it.copy(subsSortOrder = it.subsSortOrder.next()) } },
+                )
             }
         }
 
@@ -243,7 +218,7 @@ fun LibraryScreen(vm: PodcastViewModel) {
                                             .padding(7.dp)
                                             .size(22.dp)
                                             .clip(CircleShape)
-                                            .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.62f)),
+                                            .background(Color.Black.copy(alpha = 0.62f)),
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         Icon(
@@ -356,67 +331,13 @@ fun LibraryScreen(vm: PodcastViewModel) {
 
     unfollowFromGrid?.let { target ->
         val savedCount = remember(queue, target.id) { queue.count { it.episode.showId == target.id } }
-        var deleteSaved by remember(target.id) { mutableStateOf(false) }
-        AlertDialog(
-            onDismissRequest = { unfollowFromGrid = null },
-            containerColor = PodColors.SurfaceElev,
-            title = { Text("Unfollow ${target.title}?", style = PodType.cardTitle.copy(fontSize = 20.sp)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(
-                        text = "Removes this podcast and its Inbox items. Anything currently playing will continue.",
-                        style = PodType.cardSub,
-                    )
-                    if (savedCount > 0) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(PodColors.Surface)
-                                .border(
-                                    1.dp,
-                                    if (deleteSaved) PodColors.Danger.copy(alpha = 0.5f) else PodColors.Border,
-                                    RoundedCornerShape(12.dp),
-                                )
-                                .clickable { deleteSaved = !deleteSaved }
-                                .padding(horizontal = 10.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            Checkbox(
-                                checked = deleteSaved,
-                                onCheckedChange = { deleteSaved = it },
-                                colors = CheckboxDefaults.colors(
-                                    checkedColor = PodColors.Danger,
-                                    uncheckedColor = PodColors.Muted,
-                                    checkmarkColor = PodColors.Ivory,
-                                ),
-                            )
-                            Text(
-                                text = "Also delete $savedCount saved episode${if (savedCount == 1) "" else "s"}",
-                                style = PodType.cardSub.copy(color = PodColors.Ivory),
-                            )
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        unfollowFromGrid = null
-                        vm.unsubscribe(target, deleteSaved = deleteSaved)
-                    },
-                ) {
-                    Text(
-                        text = if (deleteSaved) "Unfollow & delete" else "Unfollow",
-                        style = PodType.label.copy(color = PodColors.Danger),
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { unfollowFromGrid = null }) {
-                    Text("Cancel", style = PodType.label.copy(color = PodColors.Muted))
-                }
+        UnfollowShowDialog(
+            showTitle = target.title,
+            savedCount = savedCount,
+            onDismiss = { unfollowFromGrid = null },
+            onConfirm = { deleteSaved ->
+                unfollowFromGrid = null
+                vm.unsubscribe(target, deleteSaved = deleteSaved)
             },
         )
     }
@@ -435,11 +356,8 @@ private fun ShowDetailScreen(
     onPlay: (Episode) -> Unit,
     onPlayAt: (Episode, Double) -> Unit,
     onToggleQueue: (Episode) -> Unit,
-    onQueueFront: (Episode) -> Unit,
-    onQueueEnd: (Episode) -> Unit,
     onToggleDownload: (Episode) -> Unit,
     onTogglePlayed: (Episode) -> Unit,
-    onArchive: (Episode) -> Unit,
     onSaveSettings: (Float?, Int, Int, AutoQueueMode, Boolean) -> Unit,
     onToggleMuted: () -> Unit,
     onUnsubscribe: (deleteSaved: Boolean) -> Unit,
@@ -501,25 +419,14 @@ private fun ShowDetailScreen(
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(92.dp)
-                            .clip(RoundedCornerShape(18.dp))
-                            .background(PodColors.SurfaceElev)
-                            .border(0.75.dp, PodColors.Border, RoundedCornerShape(18.dp)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        if (show.artworkUrl.isNotBlank()) {
-                            AsyncImage(
-                                model = show.artworkUrl,
-                                contentDescription = show.title,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize(),
-                            )
-                        } else {
-                            BrandMark(size = 34.dp)
-                        }
-                    }
+                    ArtworkThumbnail(
+                        url = show.artworkUrl,
+                        contentDescription = show.title,
+                        size = 92.dp,
+                        cornerRadius = 18.dp,
+                        fallbackMarkSize = 34.dp,
+                        borderColor = PodColors.Border,
+                    )
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(show.title, style = PodType.heroTitle.copy(fontSize = 20.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
                         if (show.author.isNotBlank()) {
@@ -593,7 +500,7 @@ private fun ShowDetailScreen(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(if (unplayedOnly) PodColors.GoldWash else androidx.compose.ui.graphics.Color.Transparent)
+                                .background(if (unplayedOnly) PodColors.GoldWash else Color.Transparent)
                                 .clickable { unplayedOnly = !unplayedOnly }
                                 .padding(horizontal = 12.dp, vertical = 10.dp),
                         ) {
@@ -636,7 +543,6 @@ private fun ShowDetailScreen(
                             onOpenNotes = { notesEpisode = ep },
                             onQuickQueue = { onToggleQueue(ep) },
                             onToggleDownload = { onToggleDownload(ep) },
-                            onMore = {},
                         )
                     }
                 }
@@ -659,67 +565,13 @@ private fun ShowDetailScreen(
     }
 
     if (confirmUnfollowOpen) {
-        var deleteSaved by remember { mutableStateOf(false) }
-        AlertDialog(
-            onDismissRequest = { confirmUnfollowOpen = false },
-            containerColor = PodColors.SurfaceElev,
-            title = { Text("Unfollow ${show.title}?", style = PodType.cardTitle.copy(fontSize = 20.sp)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(
-                        text = if (savedCount > 0) {
-                            "Removes this podcast and its Inbox items. Anything currently playing will continue."
-                        } else {
-                            "Removes this podcast and its Inbox items from Koanoto. Anything currently playing will continue."
-                        },
-                        style = PodType.cardSub,
-                    )
-                    if (savedCount > 0) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(PodColors.Surface)
-                                .border(1.dp, if (deleteSaved) PodColors.Danger.copy(alpha = 0.5f) else PodColors.Border, RoundedCornerShape(12.dp))
-                                .clickable { deleteSaved = !deleteSaved }
-                                .padding(horizontal = 10.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            Checkbox(
-                                checked = deleteSaved,
-                                onCheckedChange = { deleteSaved = it },
-                                colors = CheckboxDefaults.colors(
-                                    checkedColor = PodColors.Danger,
-                                    uncheckedColor = PodColors.Muted,
-                                    checkmarkColor = PodColors.Ivory,
-                                ),
-                            )
-                            Text(
-                                text = "Also delete $savedCount saved episode${if (savedCount == 1) "" else "s"}",
-                                style = PodType.cardSub.copy(color = PodColors.Ivory),
-                            )
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        confirmUnfollowOpen = false
-                        onUnsubscribe(deleteSaved)
-                    },
-                ) {
-                    Text(
-                        text = if (deleteSaved) "Unfollow & delete" else "Unfollow",
-                        style = PodType.cardTitle.copy(color = PodColors.Danger, fontSize = 13.sp),
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmUnfollowOpen = false }) {
-                    Text("Cancel", style = PodType.cardSub)
-                }
+        UnfollowShowDialog(
+            showTitle = show.title,
+            savedCount = savedCount,
+            onDismiss = { confirmUnfollowOpen = false },
+            onConfirm = { deleteSaved ->
+                confirmUnfollowOpen = false
+                onUnsubscribe(deleteSaved)
             },
         )
     }
@@ -809,12 +661,7 @@ private fun ShowDetailScreen(
                     Switch(
                         checked = notifyNew,
                         onCheckedChange = { notifyNew = it },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = PodColors.OnGold,
-                            checkedTrackColor = PodColors.Gold,
-                            uncheckedThumbColor = PodColors.Muted,
-                            uncheckedTrackColor = PodColors.SurfaceElev,
-                        ),
+                        colors = podSwitchColors(),
                     )
                 }
 

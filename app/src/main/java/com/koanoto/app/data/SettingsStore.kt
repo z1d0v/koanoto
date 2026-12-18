@@ -48,8 +48,6 @@ class SettingsStore(context: Context) {
         subsSortOrder = SubsSortOrder.fromId(prefs.getString("subs_sort_order", SubsSortOrder.LAST_ADDED.id)),
         savedSortOrder = SavedSortOrder.fromId(prefs.getString("saved_sort_order", SavedSortOrder.LAST_SAVED.id)),
         defaultSpeed = prefs.getFloat("default_speed", 1.0f).coerceIn(0.5f, 3.0f),
-        trimSilence = prefs.getBoolean("trim_silence", false),
-        voiceBoost = prefs.getBoolean("voice_boost", false),
         skipBackSec = prefs.getInt("skip_back_sec", 15).coerceIn(5, 60),
         skipForwardSec = prefs.getInt("skip_forward_sec", 30).coerceIn(5, 90),
         smartRewind = prefs.getBoolean("smart_rewind", true),
@@ -69,8 +67,6 @@ class SettingsStore(context: Context) {
             .putString("subs_sort_order", next.subsSortOrder.id)
             .putString("saved_sort_order", next.savedSortOrder.id)
             .putFloat("default_speed", next.defaultSpeed)
-            .putBoolean("trim_silence", next.trimSilence)
-            .putBoolean("voice_boost", next.voiceBoost)
             .putInt("skip_back_sec", next.skipBackSec)
             .putInt("skip_forward_sec", next.skipForwardSec)
             .putBoolean("smart_rewind", next.smartRewind)

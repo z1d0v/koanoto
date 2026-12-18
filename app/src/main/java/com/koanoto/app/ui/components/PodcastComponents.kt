@@ -16,13 +16,13 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.foundation.layout.*
@@ -32,10 +32,6 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Notes
-import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
-import androidx.compose.material.icons.automirrored.rounded.PlaylistAddCheck
-import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -227,7 +223,224 @@ fun EpisodeStatusIndicator(
 }
 
 @Composable
-fun DownloadActionButton(
+fun TabHeader(
+    title: String,
+    modifier: Modifier = Modifier,
+    trailing: @Composable () -> Unit = {},
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp)
+            .padding(top = 12.dp, bottom = 10.dp)
+            .height(42.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(title, style = PodType.pageTitle)
+        trailing()
+    }
+}
+
+@Composable
+fun SortOrderButton(
+    label: String,
+    onClick: () -> Unit,
+) {
+    val haptic = LocalHapticFeedback.current
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .clickable {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onClick()
+            }
+            .padding(start = 10.dp, end = 2.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.SwapVert,
+            contentDescription = "Sort order",
+            tint = PodColors.Gold,
+            modifier = Modifier.size(18.dp),
+        )
+        Text(
+            text = label,
+            style = PodType.label.copy(color = PodColors.GoldBright, fontSize = 14.sp),
+        )
+    }
+}
+
+@Composable
+fun ArtworkThumbnail(
+    url: String,
+    contentDescription: String,
+    size: Dp,
+    cornerRadius: Dp,
+    modifier: Modifier = Modifier,
+    fallbackMarkSize: Dp = (size * 0.42f).coerceIn(18.dp, 36.dp),
+    backgroundColor: Color = PodColors.SurfaceElev,
+    borderColor: Color? = null,
+    borderWidth: Dp = 0.75.dp,
+    overlay: @Composable BoxScope.() -> Unit = {},
+) {
+    val shape = RoundedCornerShape(cornerRadius)
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(shape)
+            .background(backgroundColor)
+            .then(
+                if (borderColor != null) Modifier.border(borderWidth, borderColor, shape)
+                else Modifier
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (url.isNotBlank()) {
+            AsyncImage(
+                model = url,
+                contentDescription = contentDescription,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
+            BrandMark(size = fallbackMarkSize)
+        }
+        overlay()
+    }
+}
+
+@Composable
+fun SelectionCheckOverlay(selected: Boolean) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = if (selected) 0.48f else 0.24f)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(24.dp)
+                .clip(CircleShape)
+                .background(if (selected) PodColors.Gold else Color.Black.copy(alpha = 0.45f))
+                .border(
+                    1.5.dp,
+                    if (selected) PodColors.GoldBright else Color.White.copy(alpha = 0.8f),
+                    CircleShape,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (selected) {
+                Icon(
+                    imageVector = Icons.Rounded.Check,
+                    contentDescription = "Selected",
+                    tint = PodColors.OnGold,
+                    modifier = Modifier.size(15.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun BoxScope.PlayBadgeOverlay(isPlaying: Boolean) {
+    Box(
+        modifier = Modifier
+            .align(Alignment.BottomEnd)
+            .padding(4.dp)
+            .size(20.dp)
+            .clip(CircleShape)
+            .background(Color.Black.copy(alpha = 0.68f)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.PlayArrow,
+            contentDescription = null,
+            tint = if (isPlaying) PodColors.GoldBright else Color.White,
+            modifier = Modifier.size(13.dp),
+        )
+    }
+}
+
+@Composable
+fun UnfollowShowDialog(
+    showTitle: String,
+    savedCount: Int,
+    onDismiss: () -> Unit,
+    onConfirm: (deleteSaved: Boolean) -> Unit,
+) {
+    var deleteSaved by remember(showTitle) { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = PodColors.SurfaceElev,
+        title = { Text("Unfollow $showTitle?", style = PodType.cardTitle.copy(fontSize = 20.sp)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = "Removes this podcast and its Inbox items. Anything currently playing will continue.",
+                    style = PodType.cardSub,
+                )
+                if (savedCount > 0) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(PodColors.Surface)
+                            .border(
+                                1.dp,
+                                if (deleteSaved) PodColors.Danger.copy(alpha = 0.5f) else PodColors.Border,
+                                RoundedCornerShape(12.dp),
+                            )
+                            .clickable { deleteSaved = !deleteSaved }
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Checkbox(
+                            checked = deleteSaved,
+                            onCheckedChange = { deleteSaved = it },
+                            colors = CheckboxDefaults.colors(
+                                checkedColor = PodColors.Danger,
+                                uncheckedColor = PodColors.Muted,
+                                checkmarkColor = PodColors.Ivory,
+                            ),
+                        )
+                        Text(
+                            text = "Also delete $savedCount saved episode${if (savedCount == 1) "" else "s"}",
+                            style = PodType.cardSub.copy(color = PodColors.Ivory),
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(deleteSaved) }) {
+                Text(
+                    text = if (deleteSaved) "Unfollow & delete" else "Unfollow",
+                    style = PodType.label.copy(color = PodColors.Danger),
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel", style = PodType.label.copy(color = PodColors.Muted))
+            }
+        },
+    )
+}
+
+@Composable
+fun podSwitchColors() = SwitchDefaults.colors(
+    checkedThumbColor = PodColors.OnGold,
+    checkedTrackColor = PodColors.Gold,
+    uncheckedThumbColor = PodColors.Muted,
+    uncheckedTrackColor = PodColors.SurfaceElev,
+    uncheckedBorderColor = PodColors.Border,
+)
+
+@Composable
+private fun DownloadActionButton(
     isDownloaded: Boolean,
     downloadFraction: Float?,
     onClick: () -> Unit,
@@ -291,7 +504,6 @@ fun FloatingMiniPlayer(
 ) {
     val ep = playback.episode ?: return
     val haptic = LocalHapticFeedback.current
-    val artShape = RoundedCornerShape(10.dp)
     val hasProgress = playback.durationSec > 1.0
     val progressFrac = if (hasProgress) {
         (playback.positionSec / playback.durationSec).toFloat().coerceIn(0f, 1f)
@@ -351,25 +563,14 @@ fun FloatingMiniPlayer(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             // 52dp square artwork
-            val miniArt = ep.artworkFor(artworkPreference)
-            Box(
-                modifier = Modifier
-                    .size(52.dp)
-                    .clip(artShape)
-                    .background(PodColors.Black),
-                contentAlignment = Alignment.Center,
-            ) {
-            if (miniArt.isNotBlank()) {
-                AsyncImage(
-                    model = miniArt,
-                    contentDescription = ep.title,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            } else {
-                BrandMark(size = 24.dp)
-            }
-        }
+            ArtworkThumbnail(
+                url = ep.artworkFor(artworkPreference),
+                contentDescription = ep.title,
+                size = 52.dp,
+                cornerRadius = 10.dp,
+                fallbackMarkSize = 24.dp,
+                backgroundColor = PodColors.Black,
+            )
 
         // Right column: Title + Show + delicate inset Capstan progress rail & remaining time
         Column(
@@ -381,6 +582,12 @@ fun FloatingMiniPlayer(
                 style = PodType.cardTitle.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.basicMarquee(
+                    iterations = if (playback.playing) Int.MAX_VALUE else 0,
+                    repeatDelayMillis = 3500,
+                    initialDelayMillis = 2400,
+                    velocity = 28.dp,
+                ),
             )
             if (ep.showTitle.isNotBlank()) {
                 Text(
@@ -625,48 +832,30 @@ fun TactileSwipeRow(
                         detectHorizontalDragGestures(
                             onDragEnd = {
                                 if (committing) return@detectHorizontalDragGestures
+                                fun commitSwipe(directionSign: Float, dismiss: Boolean, action: () -> Unit) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    if (dismiss) {
+                                        committing = true
+                                        scope.launch {
+                                            offsetX.animateTo(directionSign * rowWidthPx, tween(190, easing = FastOutSlowInEasing))
+                                            collapsed = true
+                                            delay(220)
+                                            action()
+                                        }
+                                    } else {
+                                        action()
+                                        scope.launch {
+                                            offsetX.animateTo(
+                                                0f,
+                                                spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow),
+                                            )
+                                        }
+                                    }
+                                }
                                 val x = offsetX.value
                                 when {
-                                    enableSwipeRight && x >= thresholdPx -> {
-                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        if (dismissOnRight) {
-                                            committing = true
-                                            scope.launch {
-                                                offsetX.animateTo(rowWidthPx, tween(190, easing = FastOutSlowInEasing))
-                                                collapsed = true
-                                                delay(220)
-                                                onSwipeRight()
-                                            }
-                                        } else {
-                                            onSwipeRight()
-                                            scope.launch {
-                                                offsetX.animateTo(
-                                                    0f,
-                                                    spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow),
-                                                )
-                                            }
-                                        }
-                                    }
-                                    enableSwipeLeft && x <= -thresholdPx -> {
-                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        if (dismissOnLeft) {
-                                            committing = true
-                                            scope.launch {
-                                                offsetX.animateTo(-rowWidthPx, tween(190, easing = FastOutSlowInEasing))
-                                                collapsed = true
-                                                delay(220)
-                                                onSwipeLeft()
-                                            }
-                                        } else {
-                                            onSwipeLeft()
-                                            scope.launch {
-                                                offsetX.animateTo(
-                                                    0f,
-                                                    spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow),
-                                                )
-                                            }
-                                        }
-                                    }
+                                    enableSwipeRight && x >= thresholdPx -> commitSwipe(1f, dismissOnRight, onSwipeRight)
+                                    enableSwipeLeft && x <= -thresholdPx -> commitSwipe(-1f, dismissOnLeft, onSwipeLeft)
                                     else -> {
                                         // Partial swipe: bounce cleanly back without triggering
                                         scope.launch {
@@ -724,10 +913,8 @@ fun EpisodeRow(
     onLongPress: (() -> Unit)? = null,
     onQuickQueue: () -> Unit,
     onToggleDownload: () -> Unit = {},
-    onMore: () -> Unit,
 ) {
     val haptic = LocalHapticFeedback.current
-    val artUrl = episode.artworkFor(artworkPreference)
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -749,84 +936,27 @@ fun EpisodeRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .size(62.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(PodColors.SurfaceElev)
-                    .border(
-                        width = if (isSelected || isPlayingNow) 1.5.dp else 0.75.dp,
-                        color = if (isSelected || isPlayingNow) PodColors.GoldBright else PodColors.Border,
-                        shape = RoundedCornerShape(14.dp),
-                    )
-                    .then(
-                        if (!selectionMode) {
-                            Modifier.clickable {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onPlay()
-                            }
-                        } else {
-                            Modifier
-                        }
-                    ),
-                contentAlignment = Alignment.Center,
+            ArtworkThumbnail(
+                url = episode.artworkFor(artworkPreference),
+                contentDescription = if (selectionMode) episode.title else "Play ${episode.title}",
+                size = 62.dp,
+                cornerRadius = 14.dp,
+                fallbackMarkSize = 26.dp,
+                borderColor = if (isSelected || isPlayingNow) PodColors.GoldBright else PodColors.Border,
+                borderWidth = if (isSelected || isPlayingNow) 1.5.dp else 0.75.dp,
+                modifier = if (!selectionMode) {
+                    Modifier.clickable {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onPlay()
+                    }
+                } else {
+                    Modifier
+                },
             ) {
-                if (artUrl.isNotBlank()) {
-                    AsyncImage(
-                        model = artUrl,
-                        contentDescription = if (selectionMode) episode.title else "Play ${episode.title}",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                } else {
-                    BrandMark(size = 26.dp)
-                }
                 if (selectionMode) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(Color.Black.copy(alpha = if (isSelected) 0.48f else 0.24f)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(24.dp)
-                                .clip(CircleShape)
-                                .background(if (isSelected) PodColors.Gold else Color.Black.copy(alpha = 0.45f))
-                                .border(
-                                    1.5.dp,
-                                    if (isSelected) PodColors.GoldBright else Color.White.copy(alpha = 0.8f),
-                                    CircleShape,
-                                ),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            if (isSelected) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Check,
-                                    contentDescription = "Selected",
-                                    tint = PodColors.OnGold,
-                                    modifier = Modifier.size(15.dp),
-                                )
-                            }
-                        }
-                    }
+                    SelectionCheckOverlay(selected = isSelected)
                 } else {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .padding(4.dp)
-                            .size(20.dp)
-                            .clip(CircleShape)
-                            .background(Color.Black.copy(alpha = 0.68f)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.PlayArrow,
-                            contentDescription = null,
-                            tint = if (isPlayingNow) PodColors.GoldBright else Color.White,
-                            modifier = Modifier.size(13.dp),
-                        )
-                    }
+                    PlayBadgeOverlay(isPlaying = isPlayingNow)
                 }
             }
 
@@ -861,13 +991,7 @@ fun EpisodeRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     EpisodeStatusIndicator(state = episode.state)
-                    val durText = if (episode.positionSec > 10.0 && episode.durationSec > 0.0 && episode.state != EpisodeState.PLAYED) {
-                        "${formatDurationShort(episode.remainingSec)} left"
-                    } else {
-                        formatDurationShort(episode.durationSec)
-                    }
-                    val dateText = formatRelativeDate(episode.publishedAt)
-                    val meta = listOf(durText, dateText).filter { it.isNotBlank() }.joinToString(" · ")
+                    val meta = episode.formatMetaLine()
                     if (meta.isNotBlank()) {
                         Text(
                             text = meta,
@@ -981,61 +1105,6 @@ fun EpisodeSeekBar(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun EpisodeActionSheet(
-    episode: Episode,
-    isQueued: Boolean,
-    onDismiss: () -> Unit,
-    onShowNotes: () -> Unit = {},
-    onPlayNext: () -> Unit,
-    onAddEnd: () -> Unit,
-    onToggleDownload: () -> Unit,
-    onTogglePlayed: () -> Unit,
-    onArchive: () -> Unit,
-) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = PodColors.Surface,
-        scrimColor = PodColors.Scrim,
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = 20.dp, vertical = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Text(episode.showTitle, style = PodType.kicker)
-            Text(
-                episode.title,
-                style = PodType.cardTitle.copy(fontSize = 20.sp),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(10.dp))
-            ActionSheetItem(Icons.AutoMirrored.Rounded.Notes, "Episode details & show notes") { onDismiss(); onShowNotes() }
-            ActionSheetItem(Icons.Rounded.QueuePlayNext, "Play next") { onPlayNext(); onDismiss() }
-            ActionSheetItem(
-                if (isQueued) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
-                if (isQueued) "Move to end of Saved" else "Save to listen later",
-            ) { onAddEnd(); onDismiss() }
-            ActionSheetItem(
-                if (episode.isDownloaded) Icons.Rounded.DeleteOutline else Icons.Rounded.Download,
-                if (episode.isDownloaded) "Remove download (${formatBytes(episode.fileSizeBytes)})" else "Download for offline",
-            ) { onToggleDownload(); onDismiss() }
-            ActionSheetItem(
-                if (episode.state == EpisodeState.PLAYED) Icons.Rounded.RadioButtonUnchecked else Icons.Rounded.CheckCircleOutline,
-                if (episode.state == EpisodeState.PLAYED) "Mark as new / unplayed" else "Mark as listened",
-            ) { onTogglePlayed(); onDismiss() }
-            ActionSheetItem(Icons.Rounded.DeleteSweep, "Remove from Inbox") { onArchive(); onDismiss() }
-            Spacer(Modifier.height(14.dp))
-        }
-    }
-}
-
 fun shareEpisode(context: android.content.Context, episode: Episode, atPositionSec: Double? = null) {
     val header = listOf(episode.showTitle, episode.title)
         .filter { it.isNotBlank() }
@@ -1138,10 +1207,7 @@ fun EpisodeNotesSheet(
                 Text(episode.showTitle, style = PodType.kicker)
             }
             Text(episode.title, style = PodType.heroTitle.copy(fontSize = 20.sp))
-            val meta = listOf(
-                formatDurationShort(episode.durationSec),
-                formatRelativeDate(episode.publishedAt),
-            ).filter { it.isNotBlank() }.joinToString(" · ")
+            val meta = episode.formatMetaLine(includeRemaining = false)
             if (meta.isNotBlank()) {
                 Text(meta, style = PodType.mono.copy(fontSize = 12.sp))
             }
@@ -1258,25 +1324,5 @@ fun EpisodeNotesSheet(
             }
             Spacer(Modifier.height(14.dp))
         }
-    }
-}
-
-@Composable
-private fun ActionSheetItem(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    onClick: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .clickable { onClick() }
-            .padding(horizontal = 12.dp, vertical = 13.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        Icon(icon, contentDescription = null, tint = PodColors.Gold, modifier = Modifier.size(20.dp))
-        Text(label, style = PodType.cardTitle.copy(fontSize = 15.sp))
     }
 }
