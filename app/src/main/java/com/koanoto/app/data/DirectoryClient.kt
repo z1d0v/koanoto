@@ -109,7 +109,7 @@ class DirectoryClient(
         return parseFyydResults(body)
     }
 
-    private suspend fun executeCancellableGet(url: String): String {
+    internal suspend fun executeCancellableGet(url: String): String {
         val req = Request.Builder()
             .url(url)
             .header("User-Agent", USER_AGENT)

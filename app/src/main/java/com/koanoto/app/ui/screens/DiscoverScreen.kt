@@ -123,7 +123,7 @@ fun DiscoverScreen(
             OutlinedTextField(
                 value = query,
                 onValueChange = { vm.updateSearchQuery(it) },
-                placeholder = { Text("Search podcasts or topics…", style = PodType.cardSub) },
+                placeholder = { Text("Search podcasts or paste a link…", style = PodType.cardSub) },
                 leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, tint = PodColors.Gold) },
                 trailingIcon = {
                     if (query.isNotBlank()) {
@@ -159,7 +159,7 @@ fun DiscoverScreen(
             )
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                QuickDiscoverPill(Icons.Rounded.RssFeed, "Add RSS URL") { rssDialogOpen = true }
+                QuickDiscoverPill(Icons.Rounded.RssFeed, "Add RSS / link") { rssDialogOpen = true }
                 QuickDiscoverPill(Icons.Rounded.UploadFile, "Import OPML") { onRequestImportOpml() }
             }
         }
@@ -336,13 +336,13 @@ fun DiscoverScreen(
         AlertDialog(
             onDismissRequest = { rssDialogOpen = false },
             containerColor = PodColors.SurfaceElev,
-            title = { Text("Add RSS Feed", style = PodType.cardTitle.copy(fontSize = 20.sp)) },
+            title = { Text("Add Podcast by Link", style = PodType.cardTitle.copy(fontSize = 20.sp)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(
                         value = rssText,
                         onValueChange = { rssText = it },
-                        placeholder = { Text("https://example.com/feed.xml", style = PodType.cardSub) },
+                        placeholder = { Text("RSS, Apple Podcasts, Spotify, or website", style = PodType.cardSub) },
                         singleLine = true,
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = PodColors.Gold,

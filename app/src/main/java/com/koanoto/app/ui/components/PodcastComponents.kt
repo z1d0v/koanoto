@@ -1049,21 +1049,29 @@ fun EpisodeRow(
         }
 
         if (episode.progressFrac > 0.01f && episode.state != EpisodeState.PLAYED) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(2.dp)
-                    .clip(CircleShape)
-                    .background(PodColors.Track),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(episode.progressFrac)
-                        .fillMaxHeight()
-                        .background(PodColors.Gold),
-                )
-            }
+            EpisodeProgressBar(fraction = episode.progressFrac)
         }
+    }
+}
+
+@Composable
+fun EpisodeProgressBar(
+    fraction: Float,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(2.dp)
+            .clip(CircleShape)
+            .background(PodColors.Track),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(fraction.coerceIn(0f, 1f))
+                .fillMaxHeight()
+                .background(PodColors.Gold),
+        )
     }
 }
 

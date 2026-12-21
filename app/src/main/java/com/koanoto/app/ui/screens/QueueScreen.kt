@@ -38,6 +38,7 @@ import com.koanoto.app.theme.PodType
 import com.koanoto.app.ui.PodcastViewModel
 import com.koanoto.app.ui.components.ArtworkThumbnail
 import com.koanoto.app.ui.components.EpisodeNotesSheet
+import com.koanoto.app.ui.components.EpisodeProgressBar
 import com.koanoto.app.ui.components.EpisodeStatusIndicator
 import com.koanoto.app.ui.components.HarmonicEqBars
 import com.koanoto.app.ui.components.SelectionCheckOverlay
@@ -247,7 +248,12 @@ fun QueueScreen(vm: PodcastViewModel) {
                             onSwipeRight = { vm.swipeQueueRemove(ep) },
                             onSwipeLeft = { vm.toggleDownload(ep) },
                         ) {
-                            Row(
+                            val progressFrac = if (isCurrent && playback.durationSec > 1.0) {
+                                (playback.positionSec / playback.durationSec).toFloat().coerceIn(0f, 1f)
+                            } else {
+                                ep.progressFrac
+                            }
+                            Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .background(if (isSelected || isCurrent) PodColors.GoldWash else PodColors.Black)
@@ -266,91 +272,100 @@ fun QueueScreen(vm: PodcastViewModel) {
                                         },
                                     )
                                     .padding(horizontal = 20.dp, vertical = 13.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                ArtworkThumbnail(
-                                    url = ep.artworkFor(settings.artworkPreference),
-                                    contentDescription = ep.title,
-                                    size = 62.dp,
-                                    cornerRadius = 14.dp,
-                                    fallbackMarkSize = 26.dp,
-                                    borderColor = if (isSelected || isCurrent) PodColors.GoldBright else PodColors.Border,
-                                    borderWidth = if (isSelected || isCurrent) 1.5.dp else 0.75.dp,
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(14.dp),
                                 ) {
-                                    if (selectionMode) SelectionCheckOverlay(selected = isSelected)
-                                }
+                                    ArtworkThumbnail(
+                                        url = ep.artworkFor(settings.artworkPreference),
+                                        contentDescription = ep.title,
+                                        size = 62.dp,
+                                        cornerRadius = 14.dp,
+                                        fallbackMarkSize = 26.dp,
+                                        borderColor = if (isSelected || isCurrent) PodColors.GoldBright else PodColors.Border,
+                                        borderWidth = if (isSelected || isCurrent) 1.5.dp else 0.75.dp,
+                                    ) {
+                                        if (selectionMode) SelectionCheckOverlay(selected = isSelected)
+                                    }
 
-                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Text(
-                                        text = ep.title,
-                                        style = PodType.cardTitle.copy(
-                                            fontSize = 15.sp,
-                                            lineHeight = 20.sp,
-                                            color = if (isCurrent) PodColors.GoldBright else PodColors.Ivory,
-                                        ),
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    if (ep.showTitle.isNotBlank()) {
+                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                         Text(
-                                            text = ep.showTitle,
-                                            style = PodType.cardSub,
-                                            maxLines = 1,
+                                            text = ep.title,
+                                            style = PodType.cardTitle.copy(
+                                                fontSize = 15.sp,
+                                                lineHeight = 20.sp,
+                                                color = if (isCurrent) PodColors.GoldBright else PodColors.Ivory,
+                                            ),
+                                            maxLines = 2,
                                             overflow = TextOverflow.Ellipsis,
                                         )
-                                    }
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    ) {
-                                        if (isCurrent) {
-                                            HarmonicEqBars(playing = playback.playing, height = 10.dp)
-                                        } else {
-                                            EpisodeStatusIndicator(state = ep.state)
-                                        }
-                                        val meta = ep.formatMetaLine()
-                                        if (meta.isNotBlank()) {
+                                        if (ep.showTitle.isNotBlank()) {
                                             Text(
-                                                text = meta,
-                                                style = PodType.cardSub.copy(
-                                                    fontSize = 13.sp,
-                                                    color = if (isCurrent) PodColors.Gold else PodColors.Muted,
-                                                ),
+                                                text = ep.showTitle,
+                                                style = PodType.cardSub,
                                                 maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
                                             )
                                         }
-                                        if (dlFrac != null) {
-                                            Text(
-                                                text = "${(dlFrac * 100).toInt()}%",
-                                                style = PodType.monoGold,
-                                            )
-                                        } else if (ep.isDownloaded) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        ) {
+                                            if (isCurrent) {
+                                                HarmonicEqBars(playing = playback.playing, height = 10.dp)
+                                            } else {
+                                                EpisodeStatusIndicator(state = ep.state)
+                                            }
+                                            val meta = ep.formatMetaLine()
+                                            if (meta.isNotBlank()) {
+                                                Text(
+                                                    text = meta,
+                                                    style = PodType.cardSub.copy(
+                                                        fontSize = 13.sp,
+                                                        color = if (isCurrent) PodColors.Gold else PodColors.Muted,
+                                                    ),
+                                                    maxLines = 1,
+                                                )
+                                            }
+                                            if (dlFrac != null) {
+                                                Text(
+                                                    text = "${(dlFrac * 100).toInt()}%",
+                                                    style = PodType.monoGold,
+                                                )
+                                            } else if (ep.isDownloaded) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.DownloadDone,
+                                                    contentDescription = "Downloaded",
+                                                    tint = PodColors.Green,
+                                                    modifier = Modifier.size(13.dp),
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    if (!selectionMode) {
+                                        IconButton(
+                                            onClick = {
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                if (isCurrent) vm.togglePlayPause() else vm.playEpisode(ep, expand = true)
+                                            },
+                                            modifier = Modifier.size(46.dp),
+                                        ) {
                                             Icon(
-                                                imageVector = Icons.Rounded.DownloadDone,
-                                                contentDescription = "Downloaded",
-                                                tint = PodColors.Green,
-                                                modifier = Modifier.size(13.dp),
+                                                imageVector = if (isCurrentPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                                contentDescription = if (isCurrentPlaying) "Pause" else "Play",
+                                                tint = PodColors.GoldBright,
+                                                modifier = Modifier.size(29.dp),
                                             )
                                         }
                                     }
                                 }
 
-                                if (!selectionMode) {
-                                    IconButton(
-                                        onClick = {
-                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                            if (isCurrent) vm.togglePlayPause() else vm.playEpisode(ep, expand = true)
-                                        },
-                                        modifier = Modifier.size(46.dp),
-                                    ) {
-                                        Icon(
-                                            imageVector = if (isCurrentPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                            contentDescription = if (isCurrentPlaying) "Pause" else "Play",
-                                            tint = PodColors.GoldBright,
-                                            modifier = Modifier.size(29.dp),
-                                        )
-                                    }
+                                if (progressFrac > 0.01f && ep.state != EpisodeState.PLAYED) {
+                                    EpisodeProgressBar(fraction = progressFrac)
                                 }
                             }
                         }

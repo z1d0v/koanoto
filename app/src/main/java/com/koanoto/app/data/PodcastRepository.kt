@@ -24,6 +24,23 @@ class PodcastRepository(
         RssParser.parse(cleanUrl, xml)
     }
 
+    suspend fun resolveLinkToDirectoryItem(rawInput: String): DirectoryPodcast = withContext(Dispatchers.IO) {
+        val resolved = FeedLinkResolver.resolve(rawInput, directory)
+        val parsed = if (resolved.prefetched != null) {
+            RssParser.parse(resolved.feedUrl, resolved.prefetched.xml)
+        } else {
+            val xml = directory.fetchFeedXml(resolved.feedUrl)
+            RssParser.parse(resolved.feedUrl, xml)
+        }
+        DirectoryPodcast(
+            title = parsed.show.title.ifBlank { resolved.titleHint.ifBlank { resolved.feedUrl } },
+            author = parsed.show.author.ifBlank { resolved.authorHint },
+            feedUrl = parsed.show.feedUrl.ifBlank { resolved.feedUrl },
+            artworkUrl = parsed.show.artworkUrl.ifBlank { resolved.fallbackArtworkUrl },
+            episodeCount = parsed.episodes.size,
+        )
+    }
+
     suspend fun subscribe(
         feedUrl: String,
         fallbackArtworkUrl: String = "",
@@ -31,11 +48,14 @@ class PodcastRepository(
         authUsername: String = "",
         authPassword: String = "",
     ): PodcastShow = withContext(Dispatchers.IO) {
-        val cleanUrl = feedUrl.trim()
-        val res = directory.fetchFeedConditional(cleanUrl, null, null, authUsername, authPassword) as FeedFetchResult.Success
+        val resolved = FeedLinkResolver.resolve(feedUrl, directory, authUsername, authPassword)
+        val cleanUrl = resolved.feedUrl
+        val res = resolved.prefetched
+            ?: (directory.fetchFeedConditional(cleanUrl, null, null, authUsername, authPassword) as FeedFetchResult.Success)
         val parsed = RssParser.parse(res.finalUrl ?: cleanUrl, res.xml)
+        val mergedFallbackArt = fallbackArtworkUrl.ifBlank { resolved.fallbackArtworkUrl }
         val baseShow = parsed.show.copy(
-            artworkUrl = parsed.show.artworkUrl.ifBlank { fallbackArtworkUrl },
+            artworkUrl = parsed.show.artworkUrl.ifBlank { mergedFallbackArt },
             authUsername = authUsername.trim(),
             authPassword = authPassword,
         )

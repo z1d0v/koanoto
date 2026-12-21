@@ -347,4 +347,74 @@ class PodcastCoreTest {
             }
         }
     }
+
+    @Test
+    fun feedLinkResolverHandlesAppleSpotifyAndHtmlFeeds() {
+        val resolver = com.koanoto.app.data.FeedLinkResolver
+
+        // Link detection & normalization
+        assertTrue(resolver.looksLikePodcastLink("https://open.spotify.com/show/097Kgxs4B1DyhUj9e2yoWZ"))
+        assertTrue(resolver.looksLikePodcastLink("podcasts.apple.com/pt/podcast/darknet-diaries/id1296350485"))
+        assertTrue(resolver.looksLikePodcastLink("spotify:show:097Kgxs4B1DyhUj9e2yoWZ"))
+        assertFalse(resolver.looksLikePodcastLink("darknet diaries"))
+
+        // Apple Podcasts ID extraction
+        assertEquals(
+            "1296350485",
+            resolver.extractApplePodcastId("https://podcasts.apple.com/us/podcast/darknet-diaries/id1296350485?i=100060000"),
+        )
+        assertEquals(
+            "1296350485",
+            resolver.extractApplePodcastId("podcasts.apple.com/pt/podcast/id1296350485"),
+        )
+
+        // Spotify show & episode detection + title cleaning
+        assertEquals(
+            "097Kgxs4B1DyhUj9e2yoWZ",
+            resolver.extractSpotifyShowId("https://open.spotify.com/show/097Kgxs4B1DyhUj9e2yoWZ?si=abc123"),
+        )
+        assertEquals(
+            "097Kgxs4B1DyhUj9e2yoWZ",
+            resolver.extractSpotifyShowId("https://open.spotify.com/intl-pt/show/097Kgxs4B1DyhUj9e2yoWZ"),
+        )
+        assertEquals(
+            "097Kgxs4B1DyhUj9e2yoWZ",
+            resolver.extractSpotifyShowId("spotify:show:097Kgxs4B1DyhUj9e2yoWZ"),
+        )
+        assertTrue(resolver.isSpotifyEpisodeLink("https://open.spotify.com/episode/5abc123"))
+        assertEquals("Darknet Diaries", resolver.cleanSpotifyTitle("Darknet Diaries | Podcast on Spotify"))
+        assertEquals("Assim Se Faz a Sovena", resolver.cleanSpotifyTitle("Assim Se Faz a Sovena - Podcast on Spotify"))
+
+        // HTML feed auto-discovery (relative URLs + reversed attributes)
+        val html = """
+            <!doctype html>
+            <html>
+              <head>
+                <meta property="og:title" content="Acoustic Studies" />
+                <link type="application/rss+xml" rel="alternate" href="/podcast/feed.xml" />
+              </head>
+            </html>
+        """.trimIndent()
+        assertFalse(resolver.looksLikeXmlFeed(html))
+        assertEquals(
+            listOf("https://example.com/podcast/feed.xml"),
+            resolver.discoverFeedLinksFromHtml(html, "https://example.com/episodes/latest"),
+        )
+        assertEquals("Acoustic Studies", resolver.extractHtmlTitle(html))
+        assertTrue(resolver.looksLikeXmlFeed("<?xml version=\"1.0\"?><rss version=\"2.0\"><channel></channel></rss>"))
+
+        // High-confidence Spotify -> directory matching (accepts exact/subtitle match, rejects unrelated)
+        val candidates = listOf(
+            com.koanoto.app.model.DirectoryPodcast("Darknet Diaries", "Jack Rhysider", "https://feeds.megaphone.fm/darknetdiaries", ""),
+            com.koanoto.app.model.DirectoryPodcast("Cooking Daily", "Chef", "https://example.com/cook.xml", ""),
+        )
+        assertEquals(
+            "https://feeds.megaphone.fm/darknetdiaries",
+            resolver.findBestDirectoryMatch("Darknet Diaries", candidates)?.feedUrl,
+        )
+        assertEquals(
+            null,
+            resolver.findBestDirectoryMatch("Assim Se Faz a Sovena", candidates),
+        )
+    }
 }

@@ -2,6 +2,14 @@
 
 All notable changes to **Koanoto (公案音)** are documented here.
 
+## [0.9.6] - 2026-12-21
+
+### Added
+- **Smart podcast link resolution:** Paste an RSS/Atom URL, Apple Podcasts link, Spotify show link, or podcast website directly into **Discover → Add RSS / link** or the Discover search bar. Koanoto resolves Apple IDs, auto-discovers `<link rel="alternate">` feeds from websites, matches public RSS feeds for Spotify shows, and clearly reports when a show is Spotify-only with no open RSS feed.
+
+### Fixed
+- **Saved episode progress bar:** Added the 2dp gold progress bar to started episodes in **Saved** (matching **Inbox** and updating live for the currently playing episode).
+
 ## [0.9.5] - 2026-12-18
 
 ### Fixed

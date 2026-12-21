@@ -11,6 +11,7 @@ import coil.request.ImageRequest
 import coil.request.SuccessResult
 import com.koanoto.app.PodcastApplication
 import com.koanoto.app.data.AppLog
+import com.koanoto.app.data.FeedLinkResolver
 import com.koanoto.app.data.LocalAudioImporter
 import com.koanoto.app.data.LocalSpellChecker
 import com.koanoto.app.data.ParsedFeed
@@ -350,7 +351,12 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
         toastJob?.cancel()
         _toast.value = ToastMessage(message, actionLabel, onAction)
         toastJob = viewModelScope.launch {
-            delay(if (actionLabel != null) 3400 else 2400)
+            val ms = when {
+                actionLabel != null -> 3400L
+                message.length > 42 -> 3800L
+                else -> 2400L
+            }
+            delay(ms)
             _toast.value = null
         }
     }
@@ -385,14 +391,18 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
             _searchResults.value = emptyList()
             return
         }
-        settingsStore.addRecentSearch(q)
+        if (!FeedLinkResolver.looksLikePodcastLink(q)) {
+            settingsStore.addRecentSearch(q)
+        }
         searchJob = viewModelScope.launch {
             executeSearch(q, showErrorToast = true)
         }
     }
 
     fun recordSearchHistory(query: String) {
-        settingsStore.addRecentSearch(query)
+        if (!FeedLinkResolver.looksLikePodcastLink(query)) {
+            settingsStore.addRecentSearch(query)
+        }
     }
 
     fun removeRecentSearch(query: String) {
@@ -401,9 +411,14 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
 
     private suspend fun executeSearch(query: String, showErrorToast: Boolean) {
         _searching.value = true
+        val isLink = FeedLinkResolver.looksLikePodcastLink(query)
         runCatching {
-            val suggestion = LocalSpellChecker.suggestCorrection(app, query)
-            repo.directory.searchItunes(query, spellSuggestion = suggestion)
+            if (isLink) {
+                listOf(repo.resolveLinkToDirectoryItem(query))
+            } else {
+                val suggestion = LocalSpellChecker.suggestCorrection(app, query)
+                repo.directory.searchItunes(query, spellSuggestion = suggestion)
+            }
         }
             .onSuccess { results ->
                 if (_searchQuery.value.trim() == query) {
@@ -412,8 +427,13 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
             }
             .onFailure { err ->
                 if (err is kotlinx.coroutines.CancellationException) throw err
-                if (showErrorToast) {
-                    showToast("Search failed: ${err.message ?: "offline"}")
+                if (_searchQuery.value.trim() == query) {
+                    if (isLink) {
+                        _searchResults.value = emptyList()
+                        showToast(err.message ?: "Could not resolve podcast link")
+                    } else if (showErrorToast) {
+                        showToast("Search failed: ${err.message ?: "offline"}")
+                    }
                 }
             }
         if (_searchQuery.value.trim() == query) {
