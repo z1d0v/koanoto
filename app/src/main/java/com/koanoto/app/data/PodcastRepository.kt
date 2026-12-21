@@ -7,6 +7,7 @@ import kotlinx.coroutines.withContext
 data class RefreshResult(
     val totalNew: Int,
     val notifiedShows: List<Pair<PodcastShow, List<Episode>>> = emptyList(),
+    val succeededShows: Int = 0,
 )
 
 class PodcastRepository(
@@ -131,10 +132,12 @@ class PodcastRepository(
     suspend fun refreshAllShowsDetailed(): RefreshResult = withContext(Dispatchers.IO) {
         val shows = db.getAllShows()
         var totalNew = 0
+        var succeeded = 0
         val notified = mutableListOf<Pair<PodcastShow, List<Episode>>>()
         for (show in shows) {
             runCatching {
                 val newEps = refreshShow(show.id)
+                succeeded++
                 if (!show.isMuted) {
                     totalNew += newEps.size
                     if (newEps.isNotEmpty() && show.notifyNew) {
@@ -143,8 +146,8 @@ class PodcastRepository(
                 }
             }.onFailure { AppLog.w("Refresh", "Failed ${show.title}: ${it.message}") }
         }
-        AppLog.i("Refresh", "Checked ${shows.size} shows, $totalNew new")
-        RefreshResult(totalNew = totalNew, notifiedShows = notified)
+        AppLog.i("Refresh", "Checked ${shows.size} shows ($succeeded ok), $totalNew new")
+        RefreshResult(totalNew = totalNew, notifiedShows = notified, succeededShows = succeeded)
     }
 
     suspend fun refreshAllShows(): Int = refreshAllShowsDetailed().totalNew

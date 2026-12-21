@@ -82,4 +82,10 @@ class SettingsStore(context: Context) {
         set(value) {
             prefs.edit().putLong("last_episode_id", value).apply()
         }
+
+    var lastAutoRefreshAtMs: Long
+        get() = prefs.getLong("last_auto_refresh_at", 0L)
+        set(value) {
+            prefs.edit().putLong("last_auto_refresh_at", value).apply()
+        }
 }

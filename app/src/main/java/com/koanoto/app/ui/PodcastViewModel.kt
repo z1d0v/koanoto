@@ -125,6 +125,7 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
     private var toastJob: Job? = null
     private var previewJob: Job? = null
     private var searchJob: Job? = null
+    private var refreshInFlight: Boolean = false
     private var lastArtUrl: String = ""
     private var cachedArtBitmap: Bitmap? = null
 
@@ -541,13 +542,46 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun refreshAllFeeds() {
-        if (_refreshing.value) return
+        if (_refreshing.value || refreshInFlight) return
+        refreshInFlight = true
         viewModelScope.launch {
             _refreshing.value = true
-            val count = runCatching { repo.refreshAllShows() }.getOrDefault(0)
-            reloadAll()
-            _refreshing.value = false
-            showToast(if (count > 0) "$count new episode${if (count == 1) "" else "s"}" else "All feeds up to date")
+            try {
+                val result = runCatching { repo.refreshAllShowsDetailed() }.getOrNull()
+                if (result != null && result.succeededShows > 0) {
+                    settingsStore.lastAutoRefreshAtMs = System.currentTimeMillis()
+                }
+                val count = result?.totalNew ?: 0
+                reloadAll()
+                showToast(if (count > 0) "$count new episode${if (count == 1) "" else "s"}" else "All feeds up to date")
+            } finally {
+                _refreshing.value = false
+                refreshInFlight = false
+            }
+        }
+    }
+
+    fun refreshFeedsIfStale(minIntervalMs: Long = 15 * 60_000L) {
+        if (refreshInFlight || _refreshing.value) return
+        val now = System.currentTimeMillis()
+        if (now - settingsStore.lastAutoRefreshAtMs < minIntervalMs) return
+        refreshInFlight = true
+        viewModelScope.launch {
+            try {
+                val hasShows = withContext(Dispatchers.IO) { db.getAllShows().isNotEmpty() }
+                if (!hasShows) return@launch
+                val result = runCatching { repo.refreshAllShowsDetailed() }.getOrNull()
+                if (result != null && result.succeededShows > 0) {
+                    settingsStore.lastAutoRefreshAtMs = System.currentTimeMillis()
+                    reloadAll()
+                    if (result.totalNew > 0) {
+                        val n = result.totalNew
+                        showToast("$n new episode${if (n == 1) "" else "s"}")
+                    }
+                }
+            } finally {
+                refreshInFlight = false
+            }
         }
     }
 

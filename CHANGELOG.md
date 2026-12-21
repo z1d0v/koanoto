@@ -2,6 +2,11 @@
 
 All notable changes to **Koanoto (公案音)** are documented here.
 
+## [0.9.8] - 2026-12-21
+
+### Added
+- **Quiet auto-refresh on app open:** Subscribed feeds now refresh automatically when opening or returning to Koanoto (throttled to at most once every 15 minutes using HTTP `ETag`/`If-Modified-Since`, silent when up to date, and retrying on next open if offline).
+
 ## [0.9.7] - 2026-12-21
 
 ### Changed
