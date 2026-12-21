@@ -297,6 +297,13 @@ private fun KoanotoRoot(
     var isDraggingSheet by remember { mutableStateOf(false) }
     var sheetDragOrigin by remember { mutableIntStateOf(0) }
 
+    LaunchedEffect(playback.active) {
+        if (!playback.active) {
+            isDraggingSheet = false
+            sheetProgress.snapTo(1f)
+        }
+    }
+
     LaunchedEffect(playerExpanded) {
         if (!isDraggingSheet) {
             val target = if (playerExpanded) 0f else 1f

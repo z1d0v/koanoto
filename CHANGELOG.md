@@ -2,6 +2,12 @@
 
 All notable changes to **Koanoto (公案音)** are documented here.
 
+## [0.9.7] - 2026-12-21
+
+### Changed
+- **Clean player close on episode completion:** When an episode finishes while Now Playing is open, the player smoothly closes and focuses the **Saved** tab; when playing in the mini-player, only the mini-player closes without changing your current tab.
+- **Automatic cleanup on finish:** Finished episodes are reliably marked listened and removed from both **Saved** and **Inbox** (fixing a progress-persist race at end-of-episode).
+
 ## [0.9.6] - 2026-12-21
 
 ### Added

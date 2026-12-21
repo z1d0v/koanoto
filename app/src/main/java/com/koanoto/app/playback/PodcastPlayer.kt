@@ -123,7 +123,7 @@ class PodcastPlayer(context: Context) {
                         if (isPlaying) {
                             enforceDesiredSpeed(p)
                             lastPersistElapsedMs = SystemClock.elapsedRealtime()
-                        } else {
+                        } else if (p.playbackState != Player.STATE_ENDED) {
                             pausedAtMs = System.currentTimeMillis()
                             persistNow(p)
                         }
@@ -416,6 +416,21 @@ class PodcastPlayer(context: Context) {
         }
     }
 
+    fun clear() {
+        runMain {
+            mainHandler.removeCallbacks(tickRunnable)
+            sleepEndAtMs = 0L
+            pausedAtMs = 0L
+            player?.let { p ->
+                p.pause()
+                p.stop()
+                p.clearMediaItems()
+                p.volume = 1.0f
+            }
+            _state.value = PlaybackState(speed = desiredSpeed)
+        }
+    }
+
     fun persistProgress() {
         runMain {
             player?.let { persistNow(it) }
@@ -506,13 +521,15 @@ class PodcastPlayer(context: Context) {
         val ep = cur.episode ?: return
         if (completedGuardEpisodeId == ep.id) return
         completedGuardEpisodeId = ep.id
+        mainHandler.removeCallbacks(tickRunnable)
+        val p = player
+        val playerDurSec = p?.duration?.takeIf { it != C.TIME_UNSET && it > 0 }?.div(1000.0) ?: 0.0
+        val finalDurSec = maxOf(cur.durationSec, ep.durationSec, playerDurSec)
+        p?.pause()
         if (cur.sleepTimer.mode == SleepTimerMode.END_OF_EPISODE) {
-            player?.pause()
             cancelSleepTimer()
-            onEpisodeCompleted?.invoke(ep)
-            return
         }
-        onEpisodeCompleted?.invoke(ep)
+        onEpisodeCompleted?.invoke(ep.copy(durationSec = finalDurSec))
     }
 
     private fun syncFromPlayer(p: ExoPlayer) {

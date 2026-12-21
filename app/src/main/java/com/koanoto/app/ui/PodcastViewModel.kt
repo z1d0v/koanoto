@@ -184,8 +184,9 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
     private fun wirePlaybackCallbacks() {
         player.onProgressPersist = { epId, posSec, durSec ->
             viewModelScope.launch(Dispatchers.IO) {
-                val ep = db.getEpisodeById(epId)
-                val nextState = if (ep?.state == EpisodeState.NEW || ep?.state == EpisodeState.ARCHIVED) {
+                val ep = db.getEpisodeById(epId) ?: return@launch
+                if (ep.state == EpisodeState.PLAYED && durSec > 0.0 && posSec >= durSec - 5.0) return@launch
+                val nextState = if (ep.state == EpisodeState.NEW || ep.state == EpisodeState.ARCHIVED) {
                     EpisodeState.IN_PROGRESS
                 } else null
                 db.updateEpisodeProgress(epId, posSec, durSec, nextState)
@@ -195,17 +196,30 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
 
         player.onEpisodeCompleted = { completed ->
             viewModelScope.launch {
+                val wasExpanded = _playerExpanded.value
+                if (settingsStore.lastEpisodeId == completed.id) {
+                    settingsStore.lastEpisodeId = -1L
+                }
                 withContext(Dispatchers.IO) {
-                    db.updateEpisodeProgress(completed.id, completed.durationSec, completed.durationSec, EpisodeState.PLAYED)
+                    val dur = completed.durationSec.coerceAtLeast(completed.positionSec)
+                    db.updateEpisodeProgress(completed.id, dur, dur, EpisodeState.PLAYED)
                     db.removeFromQueue(completed.id)
                     if (settings.value.autoDeletePlayed && completed.isDownloaded) {
                         repo.deleteDownload(completed)
                     }
                 }
                 reloadAll()
-                // Every episode is a conscious choice — pause cleanly on completion instead of auto-advancing.
-                player.pause()
                 syncMediaService(null)
+
+                if (wasExpanded) {
+                    _activeTab.value = AppTab.QUEUE
+                    _playerExpanded.value = false
+                    delay(260)
+                }
+                if (player.state.value.episode?.id == completed.id) {
+                    player.clear()
+                    syncWidget(player.state.value)
+                }
             }
         }
 
@@ -855,6 +869,13 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
                 repo.deleteDownload(episode)
             }
             reloadAll()
+        }
+        if (player.state.value.episode?.id == episode.id) {
+            if (settingsStore.lastEpisodeId == episode.id) settingsStore.lastEpisodeId = -1L
+            _playerExpanded.value = false
+            player.clear()
+            syncMediaService(null)
+            syncWidget(player.state.value)
         }
         showToast("Marked listened")
     }
