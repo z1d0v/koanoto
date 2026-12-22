@@ -26,22 +26,26 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.*
-import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import com.koanoto.app.model.Episode
 import com.koanoto.app.model.EpisodeState
 import com.koanoto.app.theme.PodColors
 import com.koanoto.app.theme.PodType
 import com.koanoto.app.ui.PodcastViewModel
 import com.koanoto.app.ui.components.ArtworkThumbnail
+import com.koanoto.app.ui.components.DownloadedBadgeOverlay
 import com.koanoto.app.ui.components.EpisodeNotesSheet
 import com.koanoto.app.ui.components.EpisodeProgressBar
 import com.koanoto.app.ui.components.EpisodeStatusIndicator
@@ -72,6 +76,9 @@ fun QueueScreen(vm: PodcastViewModel) {
 
     val sortedQueue = remember(queue, settings.savedSortOrder) {
         settings.savedSortOrder.sort(queue)
+    }
+    val hasPendingDownloads = remember(queue) {
+        queue.any { !it.episode.isDownloaded && !it.episode.audioUrl.startsWith("file://") }
     }
 
     var notesEpisode by remember { mutableStateOf<Episode?>(null) }
@@ -191,9 +198,6 @@ fun QueueScreen(vm: PodcastViewModel) {
         } else {
             TabHeader("Saved") {
                 if (queue.isNotEmpty()) {
-                    val hasPendingDownloads = remember(queue) {
-                        queue.any { !it.episode.isDownloaded && !it.episode.audioUrl.startsWith("file://") }
-                    }
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(2.dp),
@@ -257,11 +261,63 @@ fun QueueScreen(vm: PodcastViewModel) {
                 }
             }
         } else {
+            val pullState = rememberPullToRefreshState()
             PullToRefreshBox(
                 isRefreshing = pullPulse,
                 onRefresh = {
                     pullPulse = true
                     vm.downloadAllSaved()
+                },
+                state = pullState,
+                indicator = {
+                    val frac = pullState.distanceFraction.coerceIn(0f, 1.35f)
+                    if (frac > 0.02f || pullPulse) {
+                        val ready = frac >= 1f || pullPulse
+                        val offsetY = if (pullPulse) 14.dp else (-34).dp + (48.dp * frac.coerceAtMost(1.1f))
+                        val alpha = if (pullPulse) 1f else (frac * 2.4f).coerceIn(0f, 1f)
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .offset(y = offsetY)
+                                .alpha(alpha)
+                                .size(42.dp)
+                                .clip(CircleShape)
+                                .background(PodColors.SurfaceElev)
+                                .border(
+                                    width = 1.dp,
+                                    color = when {
+                                        ready && hasPendingDownloads -> PodColors.GoldBright
+                                        ready -> PodColors.Green
+                                        else -> PodColors.Border
+                                    },
+                                    shape = CircleShape,
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            when {
+                                pullPulse || downloadingAllSaved -> CircularProgressIndicator(
+                                    color = PodColors.GoldBright,
+                                    trackColor = PodColors.Track,
+                                    strokeWidth = 2.dp,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                !hasPendingDownloads -> Icon(
+                                    imageVector = Icons.Rounded.DownloadDone,
+                                    contentDescription = "All downloaded",
+                                    tint = PodColors.Green,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                                else -> Icon(
+                                    imageVector = Icons.Rounded.Download,
+                                    contentDescription = "Pull to download all",
+                                    tint = if (ready) PodColors.GoldBright else PodColors.Muted,
+                                    modifier = Modifier
+                                        .size(20.dp)
+                                        .scale(0.84f + 0.16f * frac.coerceAtMost(1f)),
+                                )
+                            }
+                        }
+                    }
                 },
                 modifier = Modifier.weight(1f).fillMaxWidth(),
             ) {
@@ -349,7 +405,14 @@ fun QueueScreen(vm: PodcastViewModel) {
                                         borderColor = if (isSelected || isCurrent) PodColors.GoldBright else PodColors.Border,
                                         borderWidth = if (isSelected || isCurrent) 1.5.dp else 0.75.dp,
                                     ) {
-                                        if (selectionMode) SelectionCheckOverlay(selected = isSelected)
+                                        if (selectionMode) {
+                                            SelectionCheckOverlay(selected = isSelected)
+                                        } else {
+                                            DownloadedBadgeOverlay(
+                                                isDownloaded = ep.isDownloaded,
+                                                downloadFraction = dlFrac,
+                                            )
+                                        }
                                     }
 
                                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -395,13 +458,6 @@ fun QueueScreen(vm: PodcastViewModel) {
                                                 Text(
                                                     text = "${(dlFrac * 100).toInt()}%",
                                                     style = PodType.monoGold,
-                                                )
-                                            } else if (ep.isDownloaded) {
-                                                Icon(
-                                                    imageVector = Icons.Rounded.DownloadDone,
-                                                    contentDescription = "Downloaded",
-                                                    tint = PodColors.Green,
-                                                    modifier = Modifier.size(13.dp),
                                                 )
                                             }
                                         }

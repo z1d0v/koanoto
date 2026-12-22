@@ -364,6 +364,58 @@ fun BoxScope.PlayBadgeOverlay(isPlaying: Boolean) {
 }
 
 @Composable
+fun BoxScope.DownloadedBadgeOverlay(
+    isDownloaded: Boolean,
+    downloadFraction: Float?,
+) {
+    when {
+        downloadFraction != null -> {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(4.dp)
+                    .size(22.dp)
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.74f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                CircularProgressIndicator(
+                    progress = { downloadFraction.coerceIn(0.05f, 1f) },
+                    color = PodColors.GoldBright,
+                    trackColor = Color.White.copy(alpha = 0.22f),
+                    strokeWidth = 2.dp,
+                    modifier = Modifier.size(17.dp),
+                )
+                Icon(
+                    imageVector = Icons.Rounded.ArrowDownward,
+                    contentDescription = "Downloading",
+                    tint = PodColors.GoldBright,
+                    modifier = Modifier.size(10.dp),
+                )
+            }
+        }
+        isDownloaded -> {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(4.dp)
+                    .size(20.dp)
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.72f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.DownloadDone,
+                    contentDescription = "Downloaded",
+                    tint = PodColors.Green,
+                    modifier = Modifier.size(13.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
 fun UnfollowShowDialog(
     showTitle: String,
     savedCount: Int,

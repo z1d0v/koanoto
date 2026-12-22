@@ -24,11 +24,16 @@ import com.koanoto.app.theme.CoverSpotlight
 import com.koanoto.app.widget.KoanotoWidgetProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 
 data class ToastMessage(
@@ -781,11 +786,8 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
         }
         showToast("Downloading ${pending.size} episode${if (pending.size == 1) "" else "s"}")
         viewModelScope.launch {
-            pending.forEach { ep ->
-                runCatching { repo.downloadEpisode(ep) }
-                    .onSuccess { updated -> player.updateEpisodeMetadata(updated) }
-                reloadAll()
-            }
+            val (ok, failed, firstErr) = downloadBatch(pending)
+            reportBatchDownloadResult(ok, failed, firstErr)
         }
     }
 
@@ -803,16 +805,48 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
         showToast("Downloading ${pending.size} episode${if (pending.size == 1) "" else "s"}")
         viewModelScope.launch {
             try {
-                pending.forEach { ep ->
-                    if (!app.downloadManager.isDownloading(ep.id)) {
-                        runCatching { repo.downloadEpisode(ep) }
-                            .onSuccess { updated -> player.updateEpisodeMetadata(updated) }
-                        reloadAll()
-                    }
-                }
+                val (ok, failed, firstErr) = downloadBatch(pending)
+                reportBatchDownloadResult(ok, failed, firstErr)
             } finally {
                 _downloadingAllSaved.value = false
             }
+        }
+    }
+
+    private suspend fun downloadBatch(pending: List<Episode>): Triple<Int, Int, String?> {
+        val sem = Semaphore(2)
+        var ok = 0
+        var failed = 0
+        var firstErr: String? = null
+        coroutineScope {
+            pending.map { ep ->
+                async {
+                    sem.withPermit {
+                        if (app.downloadManager.isDownloading(ep.id)) return@withPermit
+                        runCatching { repo.downloadEpisode(ep) }
+                            .onSuccess { updated ->
+                                ok++
+                                player.updateEpisodeMetadata(updated)
+                                reloadAll()
+                            }
+                            .onFailure { err ->
+                                if (err !is java.util.concurrent.CancellationException) {
+                                    failed++
+                                    if (firstErr == null) firstErr = err.message
+                                }
+                            }
+                    }
+                }
+            }.awaitAll()
+        }
+        return Triple(ok, failed, firstErr)
+    }
+
+    private fun reportBatchDownloadResult(ok: Int, failed: Int, firstErr: String?) {
+        when {
+            failed > 0 && ok > 0 -> showToast("Downloaded $ok · $failed failed")
+            failed > 0 -> showToast("Download failed: ${firstErr ?: "network error"}")
+            ok > 0 -> showToast("Downloaded $ok episode${if (ok == 1) "" else "s"}")
         }
     }
 

@@ -2,6 +2,15 @@
 
 All notable changes to **Koanoto (公案音)** are documented here.
 
+## [0.9.10] - 2026-12-22
+
+### Added
+- **Artwork download badge on Saved:** Downloaded episodes now display a subtle dark-circle green check badge in the bottom-right corner of the cover art (and a live gold progress ring while downloading).
+- **Custom Download pull-down indicator:** Replaced the generic refresh arrow on **Saved** with a custom Koanoto **Download** pull indicator.
+
+### Fixed
+- **Downloads stalling at 2%:** Updated `DownloadManager` to send a standard browser/player `User-Agent` and `Accept-Encoding: identity`, prefer the server's real `Content-Length` over inflated RSS `<enclosure length>` metadata, automatically wipe stale `.part` files and retry from byte 0 if a CDN rejects `Range` resume, pass private-feed credentials, use a 64 KB buffer, run up to 2 concurrent downloads in Download All, and surface download errors clearly.
+
 ## [0.9.9] - 2026-12-22
 
 ### Added

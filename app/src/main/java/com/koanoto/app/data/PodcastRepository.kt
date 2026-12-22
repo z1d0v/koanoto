@@ -175,7 +175,12 @@ class PodcastRepository(
     }
 
     suspend fun downloadEpisode(episode: Episode): Episode = withContext(Dispatchers.IO) {
-        val (path, size) = downloader.downloadEpisode(episode)
+        val show = db.getShowById(episode.showId)
+        val (path, size) = downloader.downloadEpisode(
+            episode = episode,
+            authUsername = show?.authUsername.orEmpty(),
+            authPassword = show?.authPassword.orEmpty(),
+        )
         db.updateLocalFile(episode.id, path, size)
         db.getEpisodeById(episode.id) ?: episode.copy(localFilePath = path, fileSizeBytes = size)
     }
