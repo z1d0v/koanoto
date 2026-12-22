@@ -16,13 +16,18 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,7 +51,7 @@ import com.koanoto.app.ui.components.SortOrderButton
 import com.koanoto.app.ui.components.TabHeader
 import com.koanoto.app.ui.components.TactileSwipeRow
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun QueueScreen(vm: PodcastViewModel) {
     val queue by vm.queue.collectAsState()
@@ -54,7 +59,16 @@ fun QueueScreen(vm: PodcastViewModel) {
     val playback by vm.playback.collectAsState()
     val settings by vm.settings.collectAsState()
     val dlProgress by vm.downloadProgress.collectAsState()
+    val downloadingAllSaved by vm.downloadingAllSaved.collectAsState()
     val haptic = LocalHapticFeedback.current
+
+    var pullPulse by remember { mutableStateOf(false) }
+    LaunchedEffect(pullPulse) {
+        if (pullPulse) {
+            delay(450)
+            pullPulse = false
+        }
+    }
 
     val sortedQueue = remember(queue, settings.savedSortOrder) {
         settings.savedSortOrder.sort(queue)
@@ -177,10 +191,49 @@ fun QueueScreen(vm: PodcastViewModel) {
         } else {
             TabHeader("Saved") {
                 if (queue.isNotEmpty()) {
-                    SortOrderButton(
-                        label = settings.savedSortOrder.label,
-                        onClick = { vm.updateSettings { it.copy(savedSortOrder = it.savedSortOrder.next()) } },
-                    )
+                    val hasPendingDownloads = remember(queue) {
+                        queue.any { !it.episode.isDownloaded && !it.episode.audioUrl.startsWith("file://") }
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        SortOrderButton(
+                            label = settings.savedSortOrder.label,
+                            onClick = { vm.updateSettings { it.copy(savedSortOrder = it.savedSortOrder.next()) } },
+                        )
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .clickable(enabled = !downloadingAllSaved) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    vm.downloadAllSaved()
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            when {
+                                downloadingAllSaved -> CircularProgressIndicator(
+                                    color = PodColors.GoldBright,
+                                    trackColor = PodColors.Track,
+                                    strokeWidth = 2.dp,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                hasPendingDownloads -> Icon(
+                                    imageVector = Icons.Rounded.Download,
+                                    contentDescription = "Download all saved",
+                                    tint = PodColors.GoldBright,
+                                    modifier = Modifier.size(21.dp),
+                                )
+                                else -> Icon(
+                                    imageVector = Icons.Rounded.DownloadDone,
+                                    contentDescription = "All saved episodes downloaded",
+                                    tint = PodColors.Green,
+                                    modifier = Modifier.size(21.dp),
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -204,6 +257,14 @@ fun QueueScreen(vm: PodcastViewModel) {
                 }
             }
         } else {
+            PullToRefreshBox(
+                isRefreshing = pullPulse,
+                onRefresh = {
+                    pullPulse = true
+                    vm.downloadAllSaved()
+                },
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+            ) {
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
@@ -447,6 +508,7 @@ fun QueueScreen(vm: PodcastViewModel) {
                         }
                     }
                 }
+            }
             }
         }
     }

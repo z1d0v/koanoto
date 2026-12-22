@@ -2,6 +2,11 @@
 
 All notable changes to **Koanoto (公案音)** are documented here.
 
+## [0.9.9] - 2026-12-22
+
+### Added
+- **Download all on Saved:** Added a top-right **Download all** icon button (showing progress while downloading and a green check once all saved episodes are offline) and **pull-down to download all** on the **Saved** screen.
+
 ## [0.9.8] - 2026-12-21
 
 ### Added

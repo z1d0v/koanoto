@@ -101,6 +101,9 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
     private val _refreshing = MutableStateFlow(false)
     val refreshing: StateFlow<Boolean> = _refreshing.asStateFlow()
 
+    private val _downloadingAllSaved = MutableStateFlow(false)
+    val downloadingAllSaved: StateFlow<Boolean> = _downloadingAllSaved.asStateFlow()
+
     private val _subscribingUrls = MutableStateFlow<Set<String>>(emptySet())
     val subscribingUrls: StateFlow<Set<String>> = _subscribingUrls.asStateFlow()
 
@@ -771,7 +774,7 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
 
     /** Bulk download selected episodes that aren't already downloaded. */
     fun bulkDownloadEpisodes(episodes: List<Episode>) {
-        val pending = episodes.filter { !it.isDownloaded }
+        val pending = episodes.filter { !it.isDownloaded && !it.audioUrl.startsWith("file://") }
         if (pending.isEmpty()) {
             showToast("Already downloaded")
             return
@@ -780,7 +783,35 @@ class PodcastViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch {
             pending.forEach { ep ->
                 runCatching { repo.downloadEpisode(ep) }
+                    .onSuccess { updated -> player.updateEpisodeMetadata(updated) }
                 reloadAll()
+            }
+        }
+    }
+
+    /** Download all un-downloaded episodes currently in Saved. */
+    fun downloadAllSaved() {
+        if (_downloadingAllSaved.value) return
+        val pending = _queue.value
+            .map { it.episode }
+            .filter { !it.isDownloaded && !it.audioUrl.startsWith("file://") }
+        if (pending.isEmpty()) {
+            showToast("All saved episodes downloaded")
+            return
+        }
+        _downloadingAllSaved.value = true
+        showToast("Downloading ${pending.size} episode${if (pending.size == 1) "" else "s"}")
+        viewModelScope.launch {
+            try {
+                pending.forEach { ep ->
+                    if (!app.downloadManager.isDownloading(ep.id)) {
+                        runCatching { repo.downloadEpisode(ep) }
+                            .onSuccess { updated -> player.updateEpisodeMetadata(updated) }
+                        reloadAll()
+                    }
+                }
+            } finally {
+                _downloadingAllSaved.value = false
             }
         }
     }
